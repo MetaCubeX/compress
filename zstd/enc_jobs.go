@@ -9,11 +9,13 @@ import (
 	"math"
 	rdebug "runtime/debug"
 	"sync"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // maxRingSize caps the input ring of parallel jobs.
 // With very large jobs, fewer of them run at once.
-const maxRingSize = min(2<<30, math.MaxInt>>2)
+var maxRingSize = int(compat.Min(int64(2<<30), math.MaxInt>>2))
 
 type encJob struct {
 	prefix []byte        // history before input, with input in its capacity
@@ -77,7 +79,7 @@ func (e *Encoder) startJobWorkers() {
 	// Ensure the pool is initialized before any worker tries to borrow.
 	e.init.Do(e.initialize)
 
-	for range n {
+	for i := 0; i < n; i++ {
 		js.workerWg.Add(1)
 		go e.jobWorker()
 	}
@@ -246,7 +248,7 @@ func (js *jobState) resetRing(o *encoderOptions) {
 	// A slot is held by its own job and by the prefixes of the next
 	// ceil(overlap/jobSize) jobs, and one slot is being filled.
 	slots := o.concurrent + 1 + (js.overlapSize+js.jobSize-1)/js.jobSize
-	js.maxSlots = min(slots, (maxRingSize-js.overlapSize)/js.jobSize)
+	js.maxSlots = compat.Min(slots, (maxRingSize-js.overlapSize)/js.jobSize)
 	js.slot = -1
 	js.hist, js.start, js.end, js.limit = 0, 0, 0, 0
 }
@@ -276,7 +278,7 @@ func (js *jobState) newRing() {
 
 // slotOf returns the slot of ring position i. The overlap area is part of the first.
 func (js *jobState) slotOf(i int) int {
-	return max(i-js.overlapSize, 0) / js.jobSize
+	return compat.Max(i-js.overlapSize, 0) / js.jobSize
 }
 
 // nextSlot makes room for more input. A stream starts in an output buffer of
@@ -313,14 +315,14 @@ func (e *Encoder) nextSlot() error {
 	if js.first {
 		buf := js.ring
 		js.newRing()
-		h := min(js.start-js.hist, js.overlapSize)
+		h := compat.Min(js.start-js.hist, js.overlapSize)
 		copy(js.ring[js.overlapSize-h:], buf[js.start-h:js.end])
 		js.putOutputBuf(buf)
 		js.first = false
 		js.hist, js.end = js.overlapSize-h, js.overlapSize+js.end-js.start
 		js.start = js.overlapSize
 	} else if i == 0 {
-		h := min(js.end-js.hist, js.overlapSize)
+		h := compat.Min(js.end-js.hist, js.overlapSize)
 		copy(js.ring[js.overlapSize-h:js.overlapSize], js.ring[js.end-h:js.end])
 		js.hist = js.overlapSize - h
 		js.start, js.end = js.overlapSize, js.overlapSize
@@ -399,10 +401,10 @@ func (e *Encoder) dispatchJob(final bool) error {
 	// most a job can take once one has grown (see compressJob).
 	outputEst := js.jobSize / 2
 	if e.o.lowMem {
-		outputEst = max(len(filling)/2, 512)
+		outputEst = compat.Max(len(filling)/2, 512)
 	}
 
-	pstart := max(js.hist, js.start-js.overlapSize)
+	pstart := compat.Max(js.hist, js.start-js.overlapSize)
 	job := &encJob{
 		prefix: js.ring[pstart:js.start:js.end],
 		input:  filling,

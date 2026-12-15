@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"unsafe"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // Error codes exchanged with the ARM assembly.
@@ -81,7 +83,7 @@ func (s *sequenceDecs) decodeSyncSimple(hist []byte) (bool, error) {
 	if len(s.dict) > 0 {
 		return false, nil
 	}
-	maxBlockSize := min(s.windowSize, maxCompressedBlockSize)
+	maxBlockSize := compat.Min(s.windowSize, maxCompressedBlockSize)
 	if s.maxSyncLen == 0 && cap(s.out)-len(s.out) < maxBlockSize {
 		return false, nil
 	}

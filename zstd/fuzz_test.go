@@ -8,6 +8,7 @@ import (
 	rdebug "runtime/debug"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/cpuinfo"
 	"github.com/klauspost/compress/internal/fuzz"
 )
@@ -117,7 +118,7 @@ func FuzzDecodeAll(f *testing.F) {
 			t.Fatal(err)
 		}
 		defer decCap.Close()
-		limit, prefixLen := min(len(b), 1024), len(b)&7
+		limit, prefixLen := compat.Min(len(b), 1024), len(b)&7
 		prefix := bytes.Repeat([]byte{0xa5}, prefixLen)
 		dst := make([]byte, prefixLen, prefixLen+limit)
 		copy(dst, prefix)
@@ -149,7 +150,7 @@ func FuzzDecodeAll(f *testing.F) {
 			defer dec.Close()
 			// Unknown-size frames need a full block of spare capacity to select
 			// the assembly sequence decoder rather than its Go fallback.
-			return dec.DecodeAll(b, make([]byte, 0, max(len(b), maxCompressedBlockSize)))
+			return dec.DecodeAll(b, make([]byte, 0, compat.Max(len(b), maxCompressedBlockSize)))
 		}
 		asmOut, asmErr := decodeSync(false)
 		goOut, goErr := decodeSync(true)
@@ -172,7 +173,7 @@ func FuzzDecodeAll(f *testing.F) {
 			t.Fatal(err)
 		}
 		defer decDict.Close()
-		blockCap := max(len(b), maxCompressedBlockSize)
+		blockCap := compat.Max(len(b), maxCompressedBlockSize)
 		oldGoOnly := decodeSyncGoOnly
 		defer func() { decodeSyncGoOnly = oldGoOnly }()
 		decodeSyncGoOnly = false
@@ -506,13 +507,13 @@ func FuzzEncoding(f *testing.F) {
 			}
 			if flushed {
 				// At most 256 pieces, so large inputs don't flush every byte.
-				for todo, piece := data, max(1+bufSize%2048, (len(data)+255)/256); len(todo) > 0; todo = todo[n:] {
-					n, err = enc.Write(todo[:min(piece, len(todo))])
+				for todo, piece := data, compat.Max(1+bufSize%2048, (len(data)+255)/256); len(todo) > 0; todo = todo[n:] {
+					n, err = enc.Write(todo[:compat.Min(piece, len(todo))])
 					if err != nil {
 						t.Fatal(err)
 					}
-					if n != min(piece, len(todo)) {
-						t.Fatal(fmt.Sprintln("Dict Level", level, "Short write, got:", n, "want:", min(piece, len(todo))))
+					if n != compat.Min(piece, len(todo)) {
+						t.Fatal(fmt.Sprintln("Dict Level", level, "Short write, got:", n, "want:", compat.Min(piece, len(todo))))
 					}
 					if err := enc.Flush(); err != nil {
 						t.Fatal(err)

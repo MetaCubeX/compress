@@ -44,7 +44,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,6 +52,7 @@ import (
 	"github.com/klauspost/compress/gzhttp/writer/gzkp"
 	"github.com/klauspost/compress/gzhttp/writer/zstdkp"
 	"github.com/klauspost/compress/gzip"
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -181,7 +181,7 @@ func (w *GzipResponseWriter) Write(b []byte) (int, error) {
 
 	// Save the write into a buffer for later use in compression responseWriter
 	// (if content is long enough) or at close with regular responseWriter.
-	wantBuf := max(w.minSize, 512)
+	wantBuf := compat.Max(w.minSize, 512)
 	if w.jitterBuffer > 0 && w.jitterBuffer > wantBuf {
 		wantBuf = w.jitterBuffer
 	}
@@ -840,7 +840,7 @@ var defaultPreference = []Encoding{EncodingZstd, EncodingBrotli, EncodingGzip}
 func (c *config) encodingOrder() []encoding {
 	var order []encoding
 	var seen Encoding
-	for _, e := range append(slices.Clone(c.preference), defaultPreference...) {
+	for _, e := range append(compat.Clone(c.preference), defaultPreference...) {
 		if seen&e != 0 {
 			continue
 		}
@@ -1042,7 +1042,7 @@ func PreferZstd(prefer bool) option {
 // The last of PreferZstd and EncodingPreference wins.
 func EncodingPreference(order ...Encoding) option {
 	return func(c *config) {
-		c.preference = slices.Clone(order)
+		c.preference = compat.Clone(order)
 	}
 }
 
@@ -1260,7 +1260,9 @@ func RandomJitter(n, buffer int, paranoid bool) option {
 // varyListsAcceptEncoding reports whether the Vary header lists Accept-Encoding or "*".
 func varyListsAcceptEncoding(h http.Header) bool {
 	for _, v := range h.Values(vary) {
-		for field := range strings.SplitSeq(v, ",") {
+		for v != "" {
+			field, rest, _ := strings.Cut(v, ",")
+			v = rest
 			field = strings.TrimSpace(field)
 			if field == "*" || strings.EqualFold(field, acceptEncoding) {
 				return true

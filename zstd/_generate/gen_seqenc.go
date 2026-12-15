@@ -1,6 +1,7 @@
 package main
 
 //go:generate go run gen_seqenc.go -out ../seqenc.s -arch amd64,arm64 -arm64-promote-stack-slots -arm64-prefer-bmi2 -pkg=zstd
+//go:generate go run ../../internal/_generate/pcalign.go ../seqenc_amd64.s
 
 import (
 	"flag"

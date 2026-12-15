@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/regmask"
 )
 
@@ -145,7 +146,7 @@ func (w *Writer) sendClear() error {
 	w.width = w.litWidth + 1
 	w.hi = clearCode + 1
 	w.overflow = clearCode << 1
-	clear(w.table[:])
+	compat.Clear(w.table[:])
 	return errOutOfCodes
 }
 
@@ -280,7 +281,7 @@ func (w *Writer) Reset(dst io.Writer, order Order, litWidth int) {
 	w.w = nil
 	w.bits, w.nBits, w.n = 0, 0, 0
 	w.err = nil
-	clear(w.table[:])
+	compat.Clear(w.table[:])
 	w.init(dst, order, litWidth)
 }
 

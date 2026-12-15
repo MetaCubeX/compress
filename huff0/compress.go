@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"math"
 	"runtime"
-	"slices"
 	"sync"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // Compress1X will compress the input.
@@ -282,11 +283,11 @@ func (s *Scratch) compress1xDo(dst, src []byte) []byte {
 	for n >= 0 {
 		k := (len(buf) - w.pos - 8) / bytesPer4
 		if k <= 0 {
-			buf = slices.Grow(buf[:w.pos], (n/4+1)*bytesPer4+8)
+			buf = compat.Grow(buf[:w.pos], (n/4+1)*bytesPer4+8)
 			buf = buf[:cap(buf)]
 			continue
 		}
-		for stop := max(n-4*k, -4); n > stop; n -= 4 {
+		for stop := compat.Max(n-4*k, -4); n > stop; n -= 4 {
 			w = w.flush(buf)
 			tmp := src[n : n+4]
 			w = w.add(fourSymbols(cTable[tmp[3]], cTable[tmp[2]], cTable[tmp[1]], cTable[tmp[0]]))
@@ -309,7 +310,7 @@ func (s *Scratch) compress4X(src []byte) ([]byte, error) {
 	offsetIdx := len(s.Out)
 	s.Out = append(s.Out, sixZeros[:]...)
 
-	for i := range 4 {
+	for i := 0; i < 4; i++ {
 		toDo := src
 		if len(toDo) > segmentSize {
 			toDo = toDo[:segmentSize]
@@ -345,7 +346,7 @@ func (s *Scratch) compress4Xp(src []byte) ([]byte, error) {
 	segmentSize := (len(src) + 3) / 4
 	var wg sync.WaitGroup
 	wg.Add(4)
-	for i := range 4 {
+	for i := 0; i < 4; i++ {
 		toDo := src
 		if len(toDo) > segmentSize {
 			toDo = toDo[:segmentSize]
@@ -359,7 +360,7 @@ func (s *Scratch) compress4Xp(src []byte) ([]byte, error) {
 		}(i)
 	}
 	wg.Wait()
-	for i := range 4 {
+	for i := 0; i < 4; i++ {
 		o := s.tmpOut[i]
 		if len(o) > math.MaxUint16 {
 			// We cannot store the size in the jump table
@@ -491,7 +492,7 @@ func (s *Scratch) optimalDepth() {
 		}
 	}
 	minLog := uint8(highBit32(nonZero) + 1)
-	maxLog := max(s.TableLog, minLog)
+	maxLog := compat.Max(s.TableLog, minLog)
 	bestLog, bestSize := maxLog, math.MaxInt-1
 	for tl := minLog; tl <= maxLog; tl++ {
 		s.actualTableLog = tl

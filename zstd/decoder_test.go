@@ -18,23 +18,26 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"testing/synctest"
 	"time"
-	"weak"
 
 	// "github.com/DataDog/zstd"
 	// zstd "github.com/valyala/gozstd"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/pool"
 	"github.com/klauspost/compress/internal/silesiatest"
+	"github.com/klauspost/compress/internal/testutil"
 	"github.com/klauspost/compress/zstd/internal/xxhash"
 )
+
+func concatBytes(parts ...[]byte) []byte {
+	return bytes.Join(parts, nil)
+}
 
 func TestNewReaderMismatch(t *testing.T) {
 	// To identify a potential decoding error, do the following steps:
@@ -119,7 +122,7 @@ func TestNewReaderMismatch(t *testing.T) {
 				if err == nil {
 					const sizeBack = 8 << 20
 					defer org.Close()
-					start := max(int64(cHash)/4*blockSize-sizeBack, 0)
+					start := compat.Max(int64(cHash)/4*blockSize-sizeBack, 0)
 					_, err = org.Seek(start, io.SeekStart)
 					if err != nil {
 						t.Fatal(err)
@@ -277,7 +280,7 @@ func TestNewDecoderMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Write 256KB
-	for i := range 256 {
+	for i := 0; i < 256; i++ {
 		tmp := strings.Repeat(string([]byte{byte(i)}), 1024)
 		_, err := enc.Write([]byte(tmp))
 		if err != nil {
@@ -342,7 +345,7 @@ func TestNewDecoderMemoryHighMem(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Write 256KB
-	for i := range 256 {
+	for i := 0; i < 256; i++ {
 		tmp := strings.Repeat(string([]byte{byte(i)}), 1024)
 		_, err := enc.Write([]byte(tmp))
 		if err != nil {
@@ -407,7 +410,7 @@ func TestNewDecoderFrameSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Write 256KB
-	for i := range 256 {
+	for i := 0; i < 256; i++ {
 		tmp := strings.Repeat(string([]byte{byte(i)}), 1024)
 		_, err := enc.Write([]byte(tmp))
 		if err != nil {
@@ -874,7 +877,7 @@ func TestDecoderRegression(t *testing.T) {
 // and decoded with the first table's state, panicking in fse. That state is
 // kept between blocks, and comes back from huffDecoderPool in the next frame.
 func TestDecoderHuffWeightsTableLog(t *testing.T) {
-	oneFrame := slices.Concat(
+	oneFrame := concatBytes(
 		[]byte{0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x38, 0x74, 0x06, 0x00, 0x42, 0xb8, 0x32, 0x0d, 0x1a, 0x00, 0x00, 0x00, 0x90, 0xaf, 0xfa, 0xff, 0x03, 0x00, 0x80, 0xff, 0x7f},
 		bytes.Repeat([]byte{0xa5, 0x94, 0x52, 0x4a, 0x29}, 37),
 		[]byte{0xa5, 0x94, 0x12, 0x00, 0xad, 0x56, 0x03, 0xee, 0xff, 0xdf, 0xb3, 0x1a, 0x1c, 0x1a, 0x00, 0xe0, 0xff, 0x1f, 0x0f, 0xb1, 0x9c, 0x5a, 0xcf, 0x4d, 0xe4, 0x1d, 0x7b, 0xab, 0x99, 0x5e, 0x01, 0x51, 0xa4, 0x73, 0xd8, 0xb1, 0xf3, 0x39, 0x4b, 0x67, 0xf6, 0xab, 0x1a, 0xab, 0x1a, 0xab, 0x1a},
@@ -888,7 +891,7 @@ func TestDecoderHuffWeightsTableLog(t *testing.T) {
 		[]byte{0x31, 0x06, 0x00},
 	)
 	// The same blocks, the first marked last, each in its own frame.
-	twoFrames := slices.Concat(oneFrame[:6], []byte{0x75, 0x06, 0x00}, oneFrame[9:215], oneFrame[:6], oneFrame[215:])
+	twoFrames := concatBytes(oneFrame[:6], []byte{0x75, 0x06, 0x00}, oneFrame[9:215], oneFrame[:6], oneFrame[215:])
 	dec, err := NewReader(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -988,7 +991,7 @@ func TestDecoder_Reset(t *testing.T) {
 	t.Log("Encoded content matched")
 
 	// Decode using reset+copy
-	for range 3 {
+	for i := 0; i < 3; i++ {
 		err = dec.Reset(bytes.NewBuffer(dst))
 		if err != nil {
 			t.Fatal(err)
@@ -1009,7 +1012,7 @@ func TestDecoder_Reset(t *testing.T) {
 		}
 	}
 	// Test without WriterTo interface support.
-	for range 3 {
+	for i := 0; i < 3; i++ {
 		err = dec.Reset(bytes.NewBuffer(dst))
 		if err != nil {
 			t.Fatal(err)
@@ -1189,9 +1192,11 @@ func testDecoderFile(t *testing.T, fn string, newDec func() (*Decoder, error)) {
 			var got []byte
 			var gotError error
 			var wg sync.WaitGroup
-			wg.Go(func() {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
 				got, gotError = io.ReadAll(dec)
-			})
+			}()
 
 			// This decode should not interfere with the stream...
 			gotDecAll, err := dec.DecodeAll(data, nil)
@@ -2145,7 +2150,9 @@ func BenchmarkDecodeFramesConcurrently(b *testing.B) {
 				b.Fatal(err)
 			}
 			var stream []byte
-			for chunk := range slices.Chunk(in, frameSize) {
+			for off := 0; off < len(in); off += frameSize {
+				end := compat.Min(off+frameSize, len(in))
+				chunk := in[off:end:end]
 				stream = enc.EncodeAll(chunk, stream)
 			}
 			enc.Close()
@@ -2168,7 +2175,8 @@ func BenchmarkDecodeFramesConcurrently(b *testing.B) {
 					defer dec.Close()
 					b.SetBytes(int64(len(in)))
 					b.ReportAllocs()
-					for b.Loop() {
+					b.ResetTimer()
+					for i := 0; i < b.N; i++ {
 						if err := dec.Reset(bytes.NewReader(stream)); err != nil {
 							b.Fatal(err)
 						}
@@ -2202,6 +2210,7 @@ func testDecoderDecodeAll(t *testing.T, fn string, dec *Decoder) {
 		if !strings.HasSuffix(tt.Name, ".zst") || (testing.Short() && i > 20) {
 			continue
 		}
+		tt := tt
 		wg.Add(1)
 		t.Run("DecodeAll-"+tt.Name, func(t *testing.T) {
 			defer wg.Done()
@@ -2487,10 +2496,10 @@ func TestDecoderResetNilReleasesStreamReader(t *testing.T) {
 			}
 			defer dec.Close()
 
-			var ref weak.Pointer[streamSource]
+			var freed atomic.Bool
 			func() {
 				src := &streamSource{bytes.NewReader(tc.compressed)}
-				ref = weak.Make(src)
+				runtime.SetFinalizer(src, func(*streamSource) { freed.Store(true) })
 				if err := dec.Reset(src); err != nil {
 					t.Fatal(err)
 				}
@@ -2502,10 +2511,11 @@ func TestDecoderResetNilReleasesStreamReader(t *testing.T) {
 			if err := dec.Reset(nil); err != nil {
 				t.Fatal(err)
 			}
-			for range 20 {
+			for i := 0; i < 100 && !freed.Load(); i++ {
 				runtime.GC()
+				time.Sleep(time.Millisecond)
 			}
-			if ref.Value() != nil {
+			if !freed.Load() {
 				t.Fatal("previous stream reader still reachable after Reset(nil)")
 			}
 
@@ -2907,7 +2917,7 @@ func TestDecoderResetWithOptionsAppliesToDecodeAll(t *testing.T) {
 		if err := dec.ResetWithOptions(nil, WithDecoderMaxMemory(limit)); err != nil {
 			t.Fatal(err)
 		}
-		for range 4 {
+		for i := 0; i < 4; i++ {
 			got, err := dec.DecodeAll(compressed.Bytes(), nil)
 			if !errors.Is(err, ErrDecoderSizeExceeded) {
 				t.Fatalf("got error %v, want %v", err, ErrDecoderSizeExceeded)
@@ -2927,7 +2937,7 @@ func TestDecoderResetWithOptionsAppliesToDecodeAll(t *testing.T) {
 		if err := dec.ResetWithOptions(nil, WithDecodeAllCapLimit(true)); err != nil {
 			t.Fatal(err)
 		}
-		for range 4 {
+		for i := 0; i < 4; i++ {
 			got, err := dec.DecodeAll(compressed.Bytes(), make([]byte, 0, limit))
 			if !errors.Is(err, ErrDecoderSizeExceeded) {
 				t.Fatalf("got output=%d, error=%v; want %v", len(got), err, ErrDecoderSizeExceeded)
@@ -2962,7 +2972,7 @@ func TestDecoderResetWithOptionsAppliesToDecodeAll(t *testing.T) {
 		if err := dec.ResetWithOptions(nil, IgnoreChecksum(false)); err != nil {
 			t.Fatal(err)
 		}
-		for range 4 {
+		for i := 0; i < 4; i++ {
 			if _, err := dec.DecodeAll(compressed, nil); !errors.Is(err, ErrCRCMismatch) {
 				t.Fatalf("got error %v, want %v", err, ErrCRCMismatch)
 			}
@@ -3012,7 +3022,7 @@ func TestDecoderResetWithOptionsAppliesToReusedAsyncStream(t *testing.T) {
 		}
 		frame := bytes.Clone(compressed.Bytes())
 		if len(frame) < 6 || frame[4]&(1<<5) != 0 {
-			t.Fatalf("encoder produced unexpected frame header: %x", frame[:min(len(frame), 8)])
+			t.Fatalf("encoder produced unexpected frame header: %x", frame[:compat.Min(len(frame), 8)])
 		}
 		frame[5] = window
 		return frame
@@ -3071,10 +3081,12 @@ func TestDecoderResetWithOptionsConcurrentDecodeAll(t *testing.T) {
 	const iterations = 100
 	start := make(chan struct{})
 	var wg sync.WaitGroup
-	for range 4 {
-		wg.Go(func() {
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			<-start
-			for range iterations {
+			for i := 0; i < iterations; i++ {
 				got, err := dec.DecodeAll(compressed, nil)
 				if err != nil {
 					t.Errorf("DecodeAll: %v", err)
@@ -3085,12 +3097,14 @@ func TestDecoderResetWithOptionsConcurrentDecodeAll(t *testing.T) {
 					return
 				}
 			}
-		})
+		}()
 	}
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		<-start
 		const id = 1
-		for j := range iterations {
+		for j := 0; j < iterations; j++ {
 			var dictOption DOption
 			if j%2 == 0 {
 				dictOption = WithDecoderDictRaw(id, []byte("dictionary"))
@@ -3106,7 +3120,7 @@ func TestDecoderResetWithOptionsConcurrentDecodeAll(t *testing.T) {
 				return
 			}
 		}
-	})
+	}()
 	close(start)
 	wg.Wait()
 }
@@ -3141,7 +3155,7 @@ func TestDecoderResetWithOptionsAppliesToDictionaries(t *testing.T) {
 	if err := dec.ResetWithOptions(nil, WithDecoderDictDelete(dictID)); err != nil {
 		t.Fatal(err)
 	}
-	for range 4 {
+	for i := 0; i < 4; i++ {
 		if _, err := dec.DecodeAll(compressed, nil); !errors.Is(err, ErrUnknownDictionary) {
 			t.Fatalf("got error %v, want %v", err, ErrUnknownDictionary)
 		}
@@ -3153,7 +3167,7 @@ func TestDecoderResetWithOptionsAppliesToDictionaries(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected concurrency change to fail")
 	}
-	for range 4 {
+	for i := 0; i < 4; i++ {
 		decode()
 	}
 }
@@ -3401,14 +3415,14 @@ func TestStreamRingWraps(t *testing.T) {
 			n := 16 + rng.Intn(512)
 			if len(input) > 1024 && rng.Intn(3) > 0 {
 				// Copy from up to a window back.
-				back := 1 + rng.Intn(min(window, len(input)))
+				back := 1 + rng.Intn(compat.Min(window, len(input)))
 				start := len(input) - back
-				for i := range n {
+				for i := 0; i < n; i++ {
 					input = append(input, input[start+i])
 				}
 				continue
 			}
-			for range n {
+			for i := 0; i < n; i++ {
 				input = append(input, byte('a'+rng.Intn(8)))
 			}
 		}
@@ -3778,7 +3792,7 @@ func TestSynctestDecoderOutlivesBubble(t *testing.T) {
 	enc.Close()
 
 	var dec *Decoder
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		var err error
 		dec, err = NewReader(nil, WithDecoderConcurrency(2))
 		if err != nil {
@@ -3801,7 +3815,7 @@ func TestSynctestDecoderOutlivesBubble(t *testing.T) {
 	if !bytes.Equal(got, in) {
 		t.Fatal("decoded output differs outside the bubble")
 	}
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		got, err := dec.DecodeAll(comp, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -3836,7 +3850,7 @@ func TestSynctestOutsideWakesBubbleWaiter(t *testing.T) {
 		dec.decoders.Put(block)
 		close(returned)
 	}()
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		var finished atomic.Bool
 		go func() {
 			got, err := dec.DecodeAll(comp, nil)
@@ -3873,8 +3887,10 @@ func TestDecodeAllWaitsForBlockDecoder(t *testing.T) {
 	const calls = 4
 	var wg sync.WaitGroup
 	var done atomic.Int32
-	for range calls {
-		wg.Go(func() {
+	for i := 0; i < calls; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			got, err := dec.DecodeAll(comp, nil)
 			if err != nil {
 				t.Error(err)
@@ -3882,7 +3898,7 @@ func TestDecodeAllWaitsForBlockDecoder(t *testing.T) {
 				t.Error("decoded output differs")
 			}
 			done.Add(1)
-		})
+		}()
 	}
 	waitForWaiters(dec.decoders, calls)
 	if n := done.Load(); n != 0 {
@@ -3938,7 +3954,7 @@ func TestSynctestStreamDecoder(t *testing.T) {
 	comp := enc.EncodeAll(in, nil)
 	enc.Close()
 
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		dec, err := NewReader(bytes.NewReader(comp), WithDecoderConcurrency(4))
 		if err != nil {
 			t.Fatal(err)
@@ -3959,7 +3975,7 @@ func TestSynctestStreamDecoder(t *testing.T) {
 func TestSynctestStreamDecoderOutlivesBubble(t *testing.T) {
 	in, comp := synctestCompressed(t)
 	var dec *Decoder
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		var err error
 		dec, err = NewReader(nil, WithDecoderConcurrency(4))
 		if err != nil {
@@ -3996,7 +4012,10 @@ func TestSynctestFrameDecoderOutlivesBubble(t *testing.T) {
 		t.Fatal(err)
 	}
 	var comp []byte
-	for chunk := range slices.Chunk(in, max(len(in)/8, 1)) {
+	size := compat.Max(len(in)/8, 1)
+	for off := 0; off < len(in); off += size {
+		end := compat.Min(off+size, len(in))
+		chunk := in[off:end:end]
 		comp = enc.EncodeAll(chunk, comp)
 	}
 	enc.Close()
@@ -4014,7 +4033,7 @@ func TestSynctestFrameDecoderOutlivesBubble(t *testing.T) {
 		}
 	}
 	var dec *Decoder
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		var err error
 		dec, err = NewReader(nil, WithDecoderConcurrency(4), WithDecodeFramesConcurrently(1<<20))
 		if err != nil {
@@ -4079,12 +4098,12 @@ func TestDecodeFramesConcurrently(t *testing.T) {
 	}
 	chunks := func(f func([]byte, int) []byte, size, n int) []byte {
 		var dst []byte
-		for range n {
+		for i := 0; i < n; i++ {
 			dst = f(dst, size)
 		}
 		return dst
 	}
-	join := func(parts ...[]byte) []byte { return slices.Concat(parts...) }
+	join := concatBytes
 	many := chunks(sized, 100<<10, 20)
 	small := sized(nil, 1000)
 
@@ -4108,7 +4127,7 @@ func TestDecodeFramesConcurrently(t *testing.T) {
 		{name: "trailing-garbage", stream: join(many, []byte("garbage!")), wantErr: true},
 		{name: "not-skippable", stream: join(many, []byte{0x60, 0x2a, 0x4d, 0x18, 0, 0, 0, 0}, many), wantErr: true},
 		{name: "corrupt", stream: func() []byte {
-			b := slices.Clone(many)
+			b := bytes.Clone(many)
 			b[len(b)/2] ^= 0x55
 			return b
 		}(), wantErr: true},
@@ -4284,7 +4303,7 @@ func TestDecodeFramesConcurrently(t *testing.T) {
 
 	// Truncate a stream at every offset.
 	short := join(sized(nil, 300), skippable(nil, 5), noCRC(nil, 200), sized(nil, 0), sized(nil, 300))
-	for n := range len(short) {
+	for n := 0; n < len(short); n++ {
 		if err := serial.Reset(bytes.NewReader(short[:n])); err != nil {
 			t.Fatal(err)
 		}
@@ -4314,7 +4333,7 @@ func TestDecodeFramesConcurrently(t *testing.T) {
 	}
 	rest, err := io.ReadAll(struct{ io.Reader }{capped})
 	capped.Close()
-	if err != nil || !bytes.Equal(slices.Concat(head, rest), slices.Repeat(in[:100<<10], 10)) {
+	if err != nil || !bytes.Equal(concatBytes(head, rest), bytes.Repeat(in[:100<<10], 10)) {
 		t.Fatalf("capped decoder: got %d bytes, error %v", len(head)+len(rest), err)
 	}
 

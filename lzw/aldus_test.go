@@ -12,6 +12,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/lzw"
 )
 
@@ -236,7 +237,7 @@ func TestAldusSurvivesReset(t *testing.T) {
 
 	r := lzw.NewReader(bytes.NewReader(in), lzw.MSB, 8).(*lzw.Reader)
 	r.SetAldusCompatible(true)
-	for i := range 3 {
+	for i := 0; i < 3; i++ {
 		r.Reset(bytes.NewReader(in), lzw.MSB, 8)
 		got, err := drainAll(r)
 		if err != io.EOF || !bytes.Equal(got, raw) {
@@ -314,7 +315,7 @@ func TestAldusMaxWidthCode(t *testing.T) {
 	// 254 + 512 + 1024 + 2048 codes take hi from 257 to 4095, the point at which
 	// the table is full.
 	codes := []uint32{256}
-	for range 254 + 512 + 1024 + 2048 {
+	for i := 0; i < 254+512+1024+2048; i++ {
 		codes = append(codes, 0)
 	}
 	codes = append(codes, 4095, 257)
@@ -463,7 +464,7 @@ func TestReadFillsBuffer(t *testing.T) {
 			buf := make([]byte, size)
 			for off := 0; off < len(raw); {
 				n, err := r.Read(buf)
-				if want := min(size, len(raw)-off); n != want {
+				if want := compat.Min(size, len(raw)-off); n != want {
 					t.Fatalf("aldus=%v size=%d off=%d: read %d bytes (%v), want %d",
 						aldus, size, off, n, err, want)
 				}

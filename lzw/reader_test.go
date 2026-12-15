@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 type lzwTest struct {
@@ -200,7 +202,7 @@ func TestReaderResetLitWidthShrinkGrow(t *testing.T) {
 		}
 		if !bytes.Equal(got, wide) {
 			t.Fatalf("order %v: got %d bytes %v, want %d bytes %v",
-				order, len(got), got[:min(len(got), 16)], len(wide), wide[:16])
+				order, len(got), got[:compat.Min(len(got), 16)], len(wide), wide[:16])
 		}
 	}
 }
@@ -245,7 +247,7 @@ func TestReaderResetLitWidthSequence(t *testing.T) {
 type devZero struct{}
 
 func (devZero) Read(p []byte) (int, error) {
-	clear(p)
+	compat.Clear(p)
 	return len(p), nil
 }
 
@@ -254,7 +256,7 @@ func TestHiCodeDoesNotOverflow(t *testing.T) {
 	d := r.(*Reader)
 	buf := make([]byte, 1024)
 	oldHi := uint16(0)
-	for i := range 100 {
+	for i := 0; i < 100; i++ {
 		if _, err := io.ReadFull(r, buf); err != nil {
 			t.Fatalf("i=%d: %v", i, err)
 		}

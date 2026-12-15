@@ -6,28 +6,30 @@ package zstd
 import (
 	"errors"
 	"runtime"
-	"sync"
-	"weak"
 )
 
-var weakMu sync.Mutex
-var simpleEnc weak.Pointer[Encoder]
-var simpleDec weak.Pointer[Decoder]
+var simpleEnc simpleCache[Encoder]
+var simpleDec simpleCache[Decoder]
+
+func newSimpleEncoder(concurrency int) (*Encoder, error) {
+	return NewWriter(nil, WithEncoderConcurrency(concurrency), WithWindowSize(1<<20), WithLowerEncoderMem(true), WithZeroFrames(true))
+}
+
+func newSimpleDecoder(concurrency int) (*Decoder, error) {
+	dec, err := NewReader(nil, WithDecoderConcurrency(concurrency), WithDecoderLowmem(true), WithDecoderMaxMemory(1<<30))
+	if err == nil {
+		runtime.SetFinalizer(dec, func(d *Decoder) { d.Close() })
+	}
+	return dec, err
+}
 
 // EncodeTo appends the encoded data from src to dst.
 func EncodeTo(dst []byte, src []byte) []byte {
-	weakMu.Lock()
-	enc := simpleEnc.Value()
-	if enc == nil {
-		var err error
-		enc, err = NewWriter(nil, WithEncoderConcurrency(runtime.NumCPU()), WithWindowSize(1<<20), WithLowerEncoderMem(true), WithZeroFrames(true))
-		if err != nil {
-			panic("failed to create simple encoder: " + err.Error())
-		}
-		simpleEnc = weak.Make(enc)
+	enc, err := simpleEnc.get(newSimpleEncoder)
+	if err != nil {
+		panic("failed to create simple encoder: " + err.Error())
 	}
-	weakMu.Unlock()
-
+	defer simpleEnc.put(enc)
 	return enc.EncodeAll(src, dst)
 }
 
@@ -35,20 +37,10 @@ func EncodeTo(dst []byte, src []byte) []byte {
 // The maximum decoded size is 1GiB,
 // not including what may already be in dst.
 func DecodeTo(dst []byte, src []byte) ([]byte, error) {
-	weakMu.Lock()
-	dec := simpleDec.Value()
-	if dec == nil {
-		var err error
-		dec, err = NewReader(nil, WithDecoderConcurrency(runtime.NumCPU()), WithDecoderLowmem(true), WithDecoderMaxMemory(1<<30))
-		if err != nil {
-			weakMu.Unlock()
-			return nil, errors.New("failed to create simple decoder: " + err.Error())
-		}
-		runtime.SetFinalizer(dec, func(d *Decoder) {
-			d.Close()
-		})
-		simpleDec = weak.Make(dec)
+	dec, err := simpleDec.get(newSimpleDecoder)
+	if err != nil {
+		return nil, errors.New("failed to create simple decoder: " + err.Error())
 	}
-	weakMu.Unlock()
+	defer simpleDec.put(dec)
 	return dec.DecodeAll(src, dst)
 }

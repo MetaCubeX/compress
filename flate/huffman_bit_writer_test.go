@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 var update = flag.Bool("update", false, "update reference files")
@@ -447,7 +449,7 @@ func TestWriteBlockUltra(t *testing.T) {
 					step = baseMatchLength
 				}
 				for i := tc.lits; i < len(tc.in); i += step {
-					tok.AddMatch(uint32(min(step, len(tc.in)-i)-baseMatchLength), uint32(tc.dist-minOffsetSize))
+					tok.AddMatch(uint32(compat.Min(step, len(tc.in)-i)-baseMatchLength), uint32(tc.dist-minOffsetSize))
 				}
 				return &tok
 			}
@@ -481,13 +483,13 @@ func TestWriteBlockUltra(t *testing.T) {
 			})
 			storedBits, stored := write(func(w *huffmanBitWriter) {
 				for in := tc.in; len(in) > 0; {
-					n := min(len(in), maxStoreBlockSize)
+					n := compat.Min(len(in), maxStoreBlockSize)
 					w.writeStoredHeader(n, false)
 					w.writeBytes(in[:n])
 					in = in[n:]
 				}
 			})
-			if want := min(fixedBits, dynBits, storedBits); gotBits != want {
+			if want := compat.Min(compat.Min(fixedBits, dynBits), storedBits); gotBits != want {
 				t.Errorf("got %d bits; fixed %d, dynamic %d, stored %d", gotBits, fixedBits, dynBits, storedBits)
 			}
 			for _, b := range [][]byte{got, fixed, dyn, stored} {

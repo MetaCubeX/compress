@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/klauspost/compress/fse"
+	"github.com/klauspost/compress/internal/compat"
 )
 
 const (
@@ -238,7 +239,7 @@ func (c cTable) write(s *Scratch) error {
 	for i := range hist[:16] {
 		hist[i] = 0
 	}
-	for n := range maxSymbolValue {
+	for n := uint8(0); n < maxSymbolValue; n++ {
 		v := bitsToWeight[c[n].nBits] & 15
 		huffWeight[n] = v
 		hist[v]++
@@ -308,7 +309,7 @@ func (c cTable) estTableSize(s *Scratch) (sz int, err error) {
 	for i := range hist[:16] {
 		hist[i] = 0
 	}
-	for n := range maxSymbolValue {
+	for n := uint8(0); n < maxSymbolValue; n++ {
 		v := bitsToWeight[c[n].nBits] & 15
 		huffWeight[n] = v
 		hist[v]++
@@ -382,7 +383,7 @@ func (s *Scratch) minNewSize(total int) int {
 			nonZero++
 		}
 	}
-	return int(max(nbBits, 0)>>16+7)>>3 + s.minTableSize(nonZero)
+	return int(compat.Max(nbBits, 0)>>16+7)>>3 + s.minTableSize(nonZero)
 }
 
 // minTableSize returns a lower bound for the size of any table that
@@ -408,12 +409,12 @@ func (s *Scratch) minTableSize(nonZero int) int {
 		for tl := 5; tl <= 6; tl++ {
 			for c0 := 1; c0 < 1<<tl; c0 = 1<<bits.Len(uint(c0-1)) + 1 {
 				b := zeros*(tl-bits.Len(uint(c0-1))) + nonZero*(tl-bits.Len(uint(1<<tl-c0-1)))
-				minBits = min(minBits, b)
+				minBits = compat.Min(minBits, b)
 			}
 		}
 	}
 	// One more bit for the end mark.
-	return 1 + min(raw-1, 2+(minBits+1+7)/8)
+	return 1 + compat.Min(raw-1, 2+(minBits+1+7)/8)
 }
 
 // log2Tab[i] is log2(1+i/256) in 16.16 fixed point, rounded.

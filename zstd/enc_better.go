@@ -4,7 +4,11 @@
 
 package zstd
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/klauspost/compress/internal/compat"
+)
 
 const (
 	betterLongTableBits = 19                       // Bits used in the long match table
@@ -199,7 +203,7 @@ encodeLoop:
 					// and have to do special offset treatment.
 					startLimit := nextEmit + 1
 
-					tMin := max(s-e.maxMatchOff, 0)
+					tMin := compat.Max(s-e.maxMatchOff, 0)
 					for repIndex > tMin && start > startLimit && src[repIndex-1] == src[start-1] && seq.matchLen < maxMatchLength-zstdMinMatch-1 {
 						repIndex--
 						start--
@@ -257,7 +261,7 @@ encodeLoop:
 					// and have to do special offset treatment.
 					startLimit := nextEmit + 1
 
-					tMin := max(s-e.maxMatchOff, 0)
+					tMin := compat.Max(s-e.maxMatchOff, 0)
 					for repIndex > tMin && start > startLimit && src[repIndex-1] == src[start-1] && seq.matchLen < maxMatchLength-zstdMinMatch-1 {
 						repIndex--
 						start--
@@ -481,7 +485,7 @@ encodeLoop:
 		l := matched
 
 		// Extend backwards
-		tMin := max(s-e.maxMatchOff, 0)
+		tMin := compat.Max(s-e.maxMatchOff, 0)
 		for t > tMin && s > nextEmit && src[t-1] == src[s-1] && l < maxMatchLength {
 			s--
 			t--
@@ -722,7 +726,7 @@ encodeLoop:
 					// and have to do special offset treatment.
 					startLimit := nextEmit + 1
 
-					tMin := max(s-e.maxMatchOff, 0)
+					tMin := compat.Max(s-e.maxMatchOff, 0)
 					for repIndex > tMin && start > startLimit && src[repIndex-1] == src[start-1] && seq.matchLen < maxMatchLength-zstdMinMatch-1 {
 						repIndex--
 						start--
@@ -782,7 +786,7 @@ encodeLoop:
 					// and have to do special offset treatment.
 					startLimit := nextEmit + 1
 
-					tMin := max(s-e.maxMatchOff, 0)
+					tMin := compat.Max(s-e.maxMatchOff, 0)
 					for repIndex > tMin && start > startLimit && src[repIndex-1] == src[start-1] && seq.matchLen < maxMatchLength-zstdMinMatch-1 {
 						repIndex--
 						start--
@@ -1000,7 +1004,7 @@ encodeLoop:
 		l := matched
 
 		// Extend backwards
-		tMin := max(s-e.maxMatchOff, 0)
+		tMin := compat.Max(s-e.maxMatchOff, 0)
 		for t > tMin && s > nextEmit && src[t-1] == src[s-1] && l < maxMatchLength {
 			s--
 			t--
@@ -1137,7 +1141,7 @@ func (e *betterFastEncoderDict) Reset(d *dict, singleBlock bool) {
 		if len(e.dictTable) != len(e.table) {
 			e.dictTable = make([]tableEntry, len(e.table))
 		} else {
-			clear(e.dictTable)
+			compat.Clear(e.dictTable)
 		}
 		end := int32(len(d.content)) - 8 + e.maxMatchOff
 		for i := e.maxMatchOff; i < end; i += 4 {
@@ -1173,7 +1177,7 @@ func (e *betterFastEncoderDict) Reset(d *dict, singleBlock bool) {
 		if len(e.dictLongTable) != len(e.longTable) {
 			e.dictLongTable = make([]prevEntry, len(e.longTable))
 		} else {
-			clear(e.dictLongTable)
+			compat.Clear(e.dictLongTable)
 		}
 		if len(d.content) >= 8 {
 			cv := load6432(d.content, 0)

@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/klauspost/compress"
+	"github.com/klauspost/compress/internal/compat"
 )
 
 const (
@@ -163,7 +164,7 @@ func (e *bestFastEncoder) Encode(blk *blockEnc, src []byte) {
 
 	// Use this to estimate literal cost.
 	// Scaled by 10 bits.
-	bitsPerByte := max(
+	bitsPerByte := compat.Max(
 		// Huffman can never go < 1 bit/byte
 		int32((compress.ShannonEntropyBits(src)*1024)/len(src)), 1024)
 
@@ -234,7 +235,7 @@ encodeLoop:
 				// Extend candidate match backwards as far as possible.
 				// Do not extend repeats as we can assume they are optimal
 				// and offsets change if s == nextEmit.
-				tMin := max(s-e.maxMatchOff, 0)
+				tMin := compat.Max(s-e.maxMatchOff, 0)
 				for offset > tMin && s > nextEmit && src[offset-1] == src[s-1] && l < maxMatchLength {
 					s--
 					offset--
@@ -386,7 +387,7 @@ encodeLoop:
 			nextEmit = s
 
 			// Index skipped...
-			end := min(s, sLimit+4)
+			end := compat.Min(s, sLimit+4)
 			off := index0 + e.cur
 			for index0 < end {
 				cv0 := load6432(src, index0)
@@ -445,7 +446,7 @@ encodeLoop:
 		nextEmit = s
 
 		// Index old s + 1 -> s - 1 or sLimit
-		end := min(s, sLimit-4)
+		end := compat.Min(s, sLimit-4)
 
 		off := index0 + e.cur
 		for index0 < end {
@@ -498,7 +499,7 @@ func (e *bestFastEncoder) Reset(d *dict, singleBlock bool) {
 		if len(e.dictTable) != len(e.table) {
 			e.dictTable = make([]prevEntry, len(e.table))
 		} else {
-			clear(e.dictTable)
+			compat.Clear(e.dictTable)
 		}
 		end := int32(len(d.content)) - 8 + e.maxMatchOff
 		for i := e.maxMatchOff; i < end; i += 4 {
@@ -534,7 +535,7 @@ func (e *bestFastEncoder) Reset(d *dict, singleBlock bool) {
 		if len(e.dictLongTable) != len(e.longTable) {
 			e.dictLongTable = make([]prevEntry, len(e.longTable))
 		} else {
-			clear(e.dictLongTable)
+			compat.Clear(e.dictLongTable)
 		}
 		if len(d.content) >= 8 {
 			cv := load6432(d.content, 0)

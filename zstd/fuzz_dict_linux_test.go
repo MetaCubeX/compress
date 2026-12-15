@@ -6,6 +6,8 @@ import (
 	"os"
 	"syscall"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // guardDict places data at the end of a read-only page immediately before a
@@ -14,7 +16,7 @@ import (
 func guardDict(tb testing.TB, data []byte) []byte {
 	tb.Helper()
 	pageSize := os.Getpagesize()
-	dataPages := max((len(data)+pageSize-1)/pageSize, 1)
+	dataPages := compat.Max((len(data)+pageSize-1)/pageSize, 1)
 	dataBytes := dataPages * pageSize
 	buf, err := syscall.Mmap(-1, 0, dataBytes+pageSize, syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_PRIVATE|syscall.MAP_ANONYMOUS)
 	if err != nil {

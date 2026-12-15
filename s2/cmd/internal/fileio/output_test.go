@@ -44,6 +44,12 @@ func TestCreateExclusiveRejectsDanglingSymlink(t *testing.T) {
 	if err == nil {
 		t.Fatal("exclusive creation unexpectedly followed a dangling symbolic link")
 	}
+	if output, _, err := OpenOutputFile(nil, link, 0o666, true); err == nil || output != nil {
+		if output != nil {
+			_ = output.Close()
+		}
+		t.Fatal("OpenOutputFile followed a dangling symbolic link")
+	}
 	if _, err := os.Stat(target); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("symbolic link target was created: %v", err)
 	}

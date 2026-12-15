@@ -1,3 +1,5 @@
+//go:build go1.21
+
 //go:debug zipinsecurepath=0
 
 package godebug

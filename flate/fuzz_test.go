@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/fuzz"
 )
 
@@ -62,7 +63,7 @@ func FuzzEncodingFlush(f *testing.F) {
 	// which keeps it well below the 10s after which a fuzzing worker counts as hung.
 	const maxSize, maxUltra, maxFlushes = 128 << 10, 64 << 10, 256
 	f.Fuzz(func(t *testing.T, data []byte) {
-		if len(data) < 2 || len(data) > min(*fuzzMaxF, maxSize) {
+		if len(data) < 2 || len(data) > compat.Min(*fuzzMaxF, maxSize) {
 			return
 		}
 		i := int(data[0]) % len(encs)
@@ -89,7 +90,7 @@ func FuzzEncodingFlush(f *testing.F) {
 				fw.ResetDict(buf, dict)
 			}
 			for j, flushes := 0, 0; j < len(data); flushes++ {
-				n := min(int(data[j])<<shift+1, len(data)-j)
+				n := compat.Min(int(data[j])<<shift+1, len(data)-j)
 				if flushes == maxFlushes {
 					n = len(data) - j
 				}
@@ -97,7 +98,7 @@ func FuzzEncodingFlush(f *testing.F) {
 					t.Fatal(msg + err.Error())
 				}
 				j += n
-				for range 1 + int(mode>>5&1) {
+				for i := 0; i < 1+int(mode>>5&1); i++ {
 					if err := fw.Flush(); err != nil {
 						t.Fatal(msg + err.Error())
 					}
@@ -133,7 +134,7 @@ func FuzzEncoding(f *testing.F) {
 	if fuzzDict {
 		// Dictionary encodes are 4 roundtrips per level, so keep inputs small
 		// enough that the fuzzing worker isn't considered hung.
-		maxSize = min(maxSize, 256<<10)
+		maxSize = compat.Min(maxSize, 256<<10)
 	}
 	// Level 10 is much slower than the others.
 	const maxUltra = 128 << 10

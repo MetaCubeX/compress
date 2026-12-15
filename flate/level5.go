@@ -1,6 +1,10 @@
 package flate
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/klauspost/compress/internal/compat"
+)
 
 type fastEncL5 struct {
 	fastGen
@@ -671,7 +675,7 @@ func (e *fastEncL5Window) matchlen(s, t int32, src []byte) int32 {
 			panic(fmt.Sprint(s, "-", t, "(", s-t, ") > maxMatchLength (", maxMatchOffset, ")"))
 		}
 	}
-	s1 := min(int(s)+maxMatchLength-4, len(src))
+	s1 := compat.Min(int(s)+maxMatchLength-4, len(src))
 
 	// Extend the match to be as long as possible.
 	return int32(matchLen(src[s:s1], src[t:]))

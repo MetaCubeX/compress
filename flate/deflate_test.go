@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 type deflateTest struct {
@@ -277,7 +279,7 @@ func testSync(t *testing.T, level int, input []byte, name string) {
 	r := NewReader(buf)
 
 	// Write half the input and read back.
-	for i := range 2 {
+	for i := 0; i < 2; i++ {
 		var lo, hi int
 		if i == 0 {
 			lo, hi = 0, (len(input)+1)/2
@@ -379,7 +381,7 @@ func testToFromWithLevelAndLimit(t *testing.T, level int, input []byte, name str
 }
 
 func testToFromWithLimit(t *testing.T, input []byte, name string, limit [12]int) {
-	for i := range 11 {
+	for i := 0; i < 11; i++ {
 		testToFromWithLevelAndLimit(t, i, input, name, limit[i])
 	}
 	testToFromWithLevelAndLimit(t, -2, input, name, limit[11])
@@ -546,11 +548,11 @@ func TestUltraStreams(t *testing.T) {
 				w.Reset(&buf)
 			}
 			// The second round tests Reset after the first stream.
-			for round := range 2 {
+			for round := 0; round < 2; round++ {
 				buf.Reset()
 				w.Reset(&buf)
 				for j := 0; j < len(tc.in); j += 100 << 10 {
-					w.Write(tc.in[j:min(j+100<<10, len(tc.in))])
+					w.Write(tc.in[j:compat.Min(j+100<<10, len(tc.in))])
 				}
 				if err := w.Close(); err != nil {
 					t.Fatal(err)
@@ -644,7 +646,7 @@ func TestUltraFlush(t *testing.T) {
 				if n == 0 {
 					n = int(tc.in[j]) + 1
 				}
-				n = min(n, len(tc.in)-j)
+				n = compat.Min(n, len(tc.in)-j)
 				w.Write(tc.in[j : j+n])
 				j += n
 				if err := w.Flush(); err != nil {
@@ -680,6 +682,7 @@ func TestSmallFlushKeepsHistory(t *testing.T) {
 	}
 	var writers []writerCase
 	for level := 1; level <= UltraCompression; level++ {
+		level := level
 		writers = append(writers, writerCase{fmt.Sprintf("level=%d", level),
 			func(w io.Writer) (*Writer, error) { return NewWriter(w, level) }})
 	}
@@ -700,7 +703,7 @@ func TestSmallFlushKeepsHistory(t *testing.T) {
 				// Reuse the writer, so that a Close leaving the compressor in
 				// its no-more-data state would show up here.
 				var first []byte
-				for range 2 {
+				for i := 0; i < 2; i++ {
 					buf.Reset()
 					write := func(s string) int {
 						before := buf.Len()
@@ -758,7 +761,7 @@ func TestRegression2508(t *testing.T) {
 		t.Fatalf("NewWriter: %v", err)
 	}
 	buf := make([]byte, 1024)
-	for range 131072 {
+	for i := 0; i < 131072; i++ {
 		if _, err := w.Write(buf); err != nil {
 			t.Fatalf("writer failed: %v", err)
 		}
@@ -779,7 +782,7 @@ func TestWriterReset(t *testing.T) {
 			t.Fatalf("NewWriter: %v", err)
 		}
 		buf := []byte("hello world")
-		for range 1024 {
+		for i := 0; i < 1024; i++ {
 			w.Write(buf)
 		}
 		w.Reset(io.Discard)
@@ -846,7 +849,7 @@ func testResetOutput(t *testing.T, name string, newWriter func(w io.Writer) (*Wr
 			t.Fatalf("NewWriter: %v", err)
 		}
 		b := []byte("hello world - how are you doing?")
-		for range 1024 {
+		for i := 0; i < 1024; i++ {
 			w.Write(b)
 		}
 		w.Close()
@@ -854,7 +857,7 @@ func testResetOutput(t *testing.T, name string, newWriter func(w io.Writer) (*Wr
 
 		buf2 := new(bytes.Buffer)
 		w.Reset(buf2)
-		for range 1024 {
+		for i := 0; i < 1024; i++ {
 			w.Write(b)
 		}
 		w.Close()

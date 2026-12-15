@@ -661,7 +661,7 @@ func readTestZip(t *testing.T, zt ZipTest) {
 	// test simultaneous reads
 	n := 0
 	done := make(chan bool)
-	for range 5 {
+	for i := 0; i < 5; i++ {
 		for j, ft := range zt.File {
 			go func(j int, ft ZipTestFile) {
 				readTestFile(t, zt, ft, z.File[j], raw)
@@ -1051,7 +1051,7 @@ func biggestZipBytes() []byte {
 
 func returnBigZipBytes() (r io.ReaderAt, size int64) {
 	b := biggestZipBytes()
-	for range 2 {
+	for i := 0; i < 2; i++ {
 		r, err := NewReader(bytes.NewReader(b), int64(len(b)))
 		if err != nil {
 			panic(err)
@@ -1217,6 +1217,7 @@ func TestFS(t *testing.T) {
 			[]string{"a/b/c"},
 		},
 	} {
+		test := test
 		t.Run(test.file, func(t *testing.T) {
 			t.Parallel()
 			z, err := OpenReader(test.file)
@@ -1250,6 +1251,7 @@ func TestFSWalk(t *testing.T) {
 			wantErr: true,
 		},
 	} {
+		test := test
 		t.Run(test.file, func(t *testing.T) {
 			t.Parallel()
 			z, err := OpenReader(test.file)
@@ -1501,7 +1503,7 @@ func TestCVE202133196(t *testing.T) {
 	// files doesn't cause an issue
 	b := bytes.NewBuffer(nil)
 	w := NewWriter(b)
-	for range 5 {
+	for i := 0; i < 5; i++ {
 		_, err := w.Create("")
 		if err != nil {
 			t.Fatalf("Writer.Create failed: %s", err)
@@ -1883,7 +1885,7 @@ func BenchmarkReaderOneDeepDir(b *testing.B) {
 	var buf bytes.Buffer
 	zw := NewWriter(&buf)
 
-	for i := range 4000 {
+	for i := 0; i < 4000; i++ {
 		name := strings.Repeat("a/", i) + "data"
 		zw.CreateHeader(&FileHeader{
 			Name:   name,
@@ -1896,7 +1898,7 @@ func BenchmarkReaderOneDeepDir(b *testing.B) {
 	}
 	data := buf.Bytes()
 
-	for range b.N {
+	for i := 0; i < b.N; i++ {
 		zr, err := NewReader(bytes.NewReader(data), int64(len(data)))
 		if err != nil {
 			b.Fatal(err)
@@ -1909,7 +1911,7 @@ func BenchmarkReaderManyDeepDirs(b *testing.B) {
 	var buf bytes.Buffer
 	zw := NewWriter(&buf)
 
-	for i := range 2850 {
+	for i := 0; i < 2850; i++ {
 		name := fmt.Sprintf("%x", i)
 		name = strings.Repeat("/"+name, i+1)[1:]
 
@@ -1924,7 +1926,7 @@ func BenchmarkReaderManyDeepDirs(b *testing.B) {
 	}
 	data := buf.Bytes()
 
-	for range b.N {
+	for i := 0; i < b.N; i++ {
 		zr, err := NewReader(bytes.NewReader(data), int64(len(data)))
 		if err != nil {
 			b.Fatal(err)
@@ -1937,7 +1939,7 @@ func BenchmarkReaderManyShallowFiles(b *testing.B) {
 	var buf bytes.Buffer
 	zw := NewWriter(&buf)
 
-	for i := range 310000 {
+	for i := 0; i < 310000; i++ {
 		name := fmt.Sprintf("%v", i)
 		zw.CreateHeader(&FileHeader{
 			Name:   name,
@@ -1950,7 +1952,7 @@ func BenchmarkReaderManyShallowFiles(b *testing.B) {
 	}
 	data := buf.Bytes()
 
-	for range b.N {
+	for i := 0; i < b.N; i++ {
 		zr, err := NewReader(bytes.NewReader(data), int64(len(data)))
 		if err != nil {
 			b.Fatal(err)

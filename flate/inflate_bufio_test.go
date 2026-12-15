@@ -116,7 +116,7 @@ func initInflatePrimers() {
 		for i := range stored {
 			stored[i] = byte(i*13 + 5)
 		}
-		for b := range 2 {
+		for b := 0; b < 2; b++ {
 			hdr := byte(0)
 			if b == 1 {
 				hdr = 1 // BFINAL=1, BTYPE=00 (stored)
@@ -138,7 +138,7 @@ func initInflatePrimers() {
 		const linSeed = 2 << 10
 		linPayload := make([]byte, 70<<10)
 		x := uint32(1)
-		for i := range linSeed {
+		for i := 0; i < linSeed; i++ {
 			x = x*1664525 + 1013904223
 			linPayload[i] = byte('a' + (x>>24)%26)
 		}

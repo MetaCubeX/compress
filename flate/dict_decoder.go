@@ -4,7 +4,11 @@
 
 package flate
 
-import "github.com/klauspost/compress/internal/le"
+import (
+	"github.com/klauspost/compress/internal/le"
+
+	"github.com/klauspost/compress/internal/compat"
+)
 
 // dictPad is the tail slack past limit so any single DEFLATE match (up to 258
 // bytes) plus wild 8-byte copy overshoot fits linearly without wrap-around:
@@ -46,7 +50,7 @@ type dictDecoder struct {
 }
 
 func (dd *dictDecoder) fullSize() int {
-	return max(2*dd.winSize, dd.winSize+dictPad+1)
+	return compat.Max(2*dd.winSize, dd.winSize+dictPad+1)
 }
 
 func (dd *dictDecoder) alloc(bufSize int) {

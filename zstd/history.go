@@ -6,6 +6,7 @@ package zstd
 
 import (
 	"github.com/klauspost/compress/huff0"
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // history contains the information transferred between blocks.
@@ -94,13 +95,13 @@ func (h *history) expireDict(decoded uint64) {
 // two blocks of space, b and ext together always hold a full window.
 func (h *history) ensureBlockRing() {
 	// Room for the largest block plus the overrun of the fast copies.
-	ringBlockSpace := min(h.windowSize, maxCompressedBlockSize) + compressedBlockOverAlloc
+	ringBlockSpace := compat.Min(h.windowSize, maxCompressedBlockSize) + compressedBlockOverAlloc
 	size := h.windowSize + 2*ringBlockSpace
 	pos := len(h.b)
 	if cap(h.ring) < size || (pos > 0 && &h.b[0] != &h.ring[0]) {
 		// No ring yet, or b no longer lives in it: start one, keeping up
 		// to a window of what was decoded so far as the previous lap.
-		keep := min(pos, h.windowSize)
+		keep := compat.Min(pos, h.windowSize)
 		if cap(h.ring) < size {
 			h.ring = make([]byte, size)
 		}
@@ -117,7 +118,7 @@ func (h *history) ensureBlockRing() {
 	end := pos + ringBlockSpace
 	h.b = h.ring[:pos:end]
 	h.ext = nil
-	if start := max(end, h.extStart); start < h.extEnd {
+	if start := compat.Max(end, h.extStart); start < h.extEnd {
 		h.ext = h.ring[start:h.extEnd]
 	}
 }

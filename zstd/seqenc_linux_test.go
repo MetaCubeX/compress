@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"unsafe"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // TestSeqEncMmapGuard places the output buffer and input seqs slice flush
@@ -42,7 +44,7 @@ func TestSeqEncMmapGuard(t *testing.T) {
 			for _, count := range counts {
 				func() {
 					room := count*seqMaxBytes + 16
-					dataBytes := max((room+pageSize-1)/pageSize, 1) * pageSize
+					dataBytes := compat.Max((room+pageSize-1)/pageSize, 1) * pageSize
 					mem := mmap(t, dataBytes+pageSize)
 					defer func() { _ = syscall.Munmap(mem) }()
 					mprotect(t, mem[dataBytes:], syscall.PROT_NONE)
@@ -64,7 +66,7 @@ func TestSeqEncMmapGuard(t *testing.T) {
 		runSeqEncVariants(t, func(t *testing.T) {
 			for _, count := range counts {
 				seqBytes := count * int(unsafe.Sizeof(seq{}))
-				dataBytes := max((seqBytes+pageSize-1)/pageSize, 1) * pageSize
+				dataBytes := compat.Max((seqBytes+pageSize-1)/pageSize, 1) * pageSize
 				for _, alignRight := range []bool{false, true} {
 					func() {
 						mem := mmap(t, pageSize+dataBytes+pageSize)

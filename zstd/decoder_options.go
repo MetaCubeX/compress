@@ -233,7 +233,7 @@ func IgnoreChecksum(b bool) DOption {
 func WithDecoderDictDelete(ids ...uint32) DOption {
 	return func(o *decoderOptions) error {
 		if len(ids) == 0 {
-			clear(o.dicts)
+			o.dicts = nil
 		}
 		for _, id := range ids {
 			delete(o.dicts, id)

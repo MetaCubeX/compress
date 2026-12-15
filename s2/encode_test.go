@@ -108,13 +108,15 @@ func TestEncodeSnappyBetterSmall(t *testing.T) {
 func TestEncodeSnappyBetterSmallConcurrent(t *testing.T) {
 	src := readFile(t, "../testdata/Mark.Twain-Tom.Sawyer.txt")[:128]
 	var wg sync.WaitGroup
-	for range 8 {
-		wg.Go(func() {
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
 			decoded, err := Decode(nil, EncodeSnappyBetter(nil, src))
 			if err != nil || !bytes.Equal(decoded, src) {
 				t.Errorf("round trip mismatch: %v", err)
 			}
-		})
+		}()
 	}
 	wg.Wait()
 }

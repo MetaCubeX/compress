@@ -12,6 +12,7 @@ import (
 	"io"
 	"sort"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/s2"
 	"github.com/klauspost/compress/zstd"
 )
@@ -244,7 +245,7 @@ func buildDict(input [][]byte, o Options) ([]byte, error) {
 			// Already added
 			continue
 		}
-		wantLen := max(e.n/uint32(hashBytes)/4, lowestOcc)
+		wantLen := compat.Max(e.n/uint32(hashBytes)/4, lowestOcc)
 
 		var tmp = make([]byte, 0, hashBytes*2)
 		{

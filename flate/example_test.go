@@ -166,7 +166,9 @@ func Example_synchronization() {
 	rp, wp := io.Pipe()
 
 	// Start a goroutine to act as the transmitter.
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		defer wp.Close()
 
 		zw, err := flate.NewWriter(wp, flate.BestSpeed)
@@ -175,7 +177,7 @@ func Example_synchronization() {
 		}
 
 		b := make([]byte, 256)
-		for m := range strings.FieldsSeq("A long time ago in a galaxy far, far away...") {
+		for _, m := range strings.Fields("A long time ago in a galaxy far, far away...") {
 			// We use a simple framing format where the first byte is the
 			// message length, followed the message itself.
 			b[0] = uint8(copy(b[1:], m))
@@ -193,10 +195,12 @@ func Example_synchronization() {
 		if err := zw.Close(); err != nil {
 			log.Fatal(err)
 		}
-	})
+	}()
 
 	// Start a goroutine to act as the receiver.
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 
 		zr := flate.NewReader(rp)
 
@@ -225,7 +229,7 @@ func Example_synchronization() {
 		if err := zr.Close(); err != nil {
 			log.Fatal(err)
 		}
-	})
+	}()
 
 	// Output:
 	// Received 1 bytes: A

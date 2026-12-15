@@ -9,11 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/klauspost/compress/flate"
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/zip"
 )
 
@@ -402,7 +403,7 @@ func TestCompress4XReuse(t *testing.T) {
 	rng := rand.NewSource(0x1337)
 	var s Scratch
 	s.Reuse = ReusePolicyAllow
-	for i := range 255 {
+	for i := 0; i < 255; i++ {
 		if testing.Short() && i > 10 {
 			break
 		}
@@ -436,7 +437,7 @@ func TestCompress4XReuseActually(t *testing.T) {
 	rng := rand.NewSource(0x1337)
 	var s Scratch
 	s.Reuse = ReusePolicyAllow
-	for i := range 255 {
+	for i := 0; i < 255; i++ {
 		if testing.Short() && i > 10 {
 			break
 		}
@@ -532,7 +533,7 @@ func TestCompress1XReuseCountsTable(t *testing.T) {
 	}
 	prev := letters(4096, 1000)
 	smaller := 0
-	for i := range 100 {
+	for i := 0; i < 100; i++ {
 		in := letters(200, 3)
 		size := func(p ReusePolicy) int {
 			// The comparison must also use a table from the depth search.
@@ -548,7 +549,7 @@ func TestCompress1XReuseCountsTable(t *testing.T) {
 			return len(out)
 		}
 		reused, fresh, got := size(ReusePolicyPrefer), size(ReusePolicyNone), size(ReusePolicyAllow)
-		if got > min(reused, fresh) {
+		if got > compat.Min(reused, fresh) {
 			t.Fatalf("%d: got %d bytes, reusing gives %d and a new table %d", i, got, reused, fresh)
 		}
 		if reused < fresh {
@@ -635,7 +636,7 @@ func TestCompressOptimalDepth(t *testing.T) {
 			return out, est, err
 		}
 		for i, in := range inputs {
-			in = in[:min(len(in), BlockSizeMax)]
+			in = in[:compat.Min(len(in), BlockSizeMax)]
 			for _, wll := range []uint8{0, 4} {
 				def, defEst, defErr := run(in, wll, false)
 				out, est, err := run(in, wll, true)
@@ -702,7 +703,7 @@ func TestTableBits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			in = in[:min(len(in), BlockSizeMax)]
+			in = in[:compat.Min(len(in), BlockSizeMax)]
 			var s Scratch
 			if s.TableBits(&bits) {
 				t.Fatal("table without compressing")
@@ -842,7 +843,7 @@ func TestMinTableSize(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	var s Scratch
 	tested := 0
-	for i := range 20000 {
+	for i := 0; i < 20000; i++ {
 		// Use `used` of the first `symbols` values, including the last,
 		// with a random skew.
 		symbols := 2 + rng.Intn(maxSymbolValue)
@@ -860,7 +861,7 @@ func TestMinTableSize(t *testing.T) {
 		for j := range in {
 			k := j
 			if k >= used {
-				k, _ = slices.BinarySearch(cum, rng.Float64()*sum)
+				k = sort.SearchFloat64s(cum, rng.Float64()*sum)
 			}
 			in[j] = byte(vals[k])
 		}

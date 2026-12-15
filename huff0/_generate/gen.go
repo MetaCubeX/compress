@@ -1,6 +1,7 @@
 package main
 
 //go:generate go run gen.go -out ../decompress.s -arch amd64,arm64 -arm64-promote-stack-slots -pkg=huff0
+//go:generate go run ../../internal/_generate/pcalign.go ../decompress_amd64.s
 //go:generate gofmt -w ../decompress_amd64.go
 
 import (

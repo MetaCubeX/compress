@@ -28,7 +28,8 @@ func BenchmarkSum64(b *testing.B) {
 		}
 		b.Run(bb.name, func(b *testing.B) {
 			b.SetBytes(bb.n)
-			for b.Loop() {
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
 				sink = Sum64(in)
 			}
 		})
@@ -45,7 +46,8 @@ func BenchmarkDigestBytes(b *testing.B) {
 		}
 		b.Run(bb.name, func(b *testing.B) {
 			b.SetBytes(bb.n)
-			for b.Loop() {
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
 				var d Digest
 				d.Reset()
 				d.Write(in)
@@ -72,7 +74,8 @@ func BenchmarkDigestSTW(b *testing.B) {
 		var iters, missed int
 
 		b.SetBytes(n)
-		for b.Loop() {
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
 			done := make(chan struct{})
 			var began atomic.Int64
 			go func() {

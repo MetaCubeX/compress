@@ -8,6 +8,7 @@ package flate
 import (
 	"fmt"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/le"
 	"github.com/klauspost/compress/internal/regmask"
 )
@@ -162,7 +163,7 @@ func (e *fastGen) matchlen(s, t int, src []byte) int32 {
 			panic(fmt.Sprint(s, "-", t, "(", s-t, ") > maxMatchLength (", maxMatchOffset, ")"))
 		}
 	}
-	a := src[s:min(s+maxMatchLength-4, len(src))]
+	a := src[s:compat.Min(s+maxMatchLength-4, len(src))]
 	b := src[t:]
 	return int32(matchLen(a, b))
 }

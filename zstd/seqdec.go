@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"math"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 type seq struct {
@@ -82,7 +84,7 @@ type sequenceDecs struct {
 // syncOutCap also bounds an internal block buffer when dst has a prefix.
 func (s *sequenceDecs) syncOutCap() int {
 	if s.limitToCap {
-		return min(cap(s.out), len(s.out)+s.outputLimit)
+		return compat.Min(cap(s.out), len(s.out)+s.outputLimit)
 	}
 	return cap(s.out)
 }
@@ -320,10 +322,10 @@ func (s *sequenceDecs) decodeSync(hist []byte) error {
 	llTable, mlTable, ofTable := s.litLengths.fse.dt[:maxTablesize], s.matchLengths.fse.dt[:maxTablesize], s.offsets.fse.dt[:maxTablesize]
 	llState, mlState, ofState := s.litLengths.state.state, s.matchLengths.state.state, s.offsets.state.state
 	out := s.out
-	maxBlockSize := min(windowSize, maxCompressedBlockSize)
+	maxBlockSize := compat.Min(windowSize, maxCompressedBlockSize)
 	maxOutput := maxBlockSize
 	if s.limitToCap {
-		maxOutput = min(maxOutput, s.outputLimit)
+		maxOutput = compat.Min(maxOutput, s.outputLimit)
 	}
 
 	if debugDecoder {

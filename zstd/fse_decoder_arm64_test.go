@@ -79,7 +79,7 @@ func TestBuildDtableARM64MatchesReference(t *testing.T) {
 			}
 			tableSize := 1 << got.actualTableLog
 			if !reflect.DeepEqual(got.dt[:tableSize], want.dt[:tableSize]) {
-				for i := range tableSize {
+				for i := 0; i < tableSize; i++ {
 					if got.dt[i] != want.dt[i] {
 						t.Errorf("dt[%d]: asm %#016x, ref %#016x", i, uint64(got.dt[i]), uint64(want.dt[i]))
 					}

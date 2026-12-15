@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/s2"
 )
 
@@ -38,7 +39,7 @@ func Encode(dst, src []byte) []byte {
 	)
 
 	for pos < max {
-		newPos := min(pos+blockSize, max)
+		newPos := compat.Min(pos+blockSize, max)
 		// Find maximum length we need
 		needLen := s2.MaxEncodedLen(newPos-pos) + 4
 		if cap(dst)-len(dst) >= needLen {
@@ -86,7 +87,7 @@ func EncodeBetter(dst, src []byte) []byte {
 	)
 
 	for pos < max {
-		newPos := min(pos+blockSize, max)
+		newPos := compat.Min(pos+blockSize, max)
 		// Find maximum length we need
 		needLen := s2.MaxEncodedLen(newPos-pos) + 4
 		if cap(dst)-len(dst) >= needLen {

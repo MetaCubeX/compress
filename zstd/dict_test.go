@@ -9,11 +9,11 @@ import (
 	"math/bits"
 	"math/rand"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/zip"
 )
 
@@ -122,7 +122,7 @@ func TestBuildDictHomogeneousCorpusValidOffsets(t *testing.T) {
 		rng := rand.New(rand.NewSource(seed))
 		var out strings.Builder
 		out.WriteString(boiler)
-		for i := range 8 {
+		for i := 0; i < 8; i++ {
 			p := make([]byte, 32)
 			rng.Read(p)
 			out.WriteString(fmt.Sprintf(`{"url":"https://example.com/t?id=%d&p=%x"}`, i, p))
@@ -174,7 +174,7 @@ func TestBuildDictFullyMatchableCorpusReturnsError(t *testing.T) {
 	block := bytes.Repeat([]byte("ABCDABCDABCDABCD"), 64)
 	var contents [][]byte
 	var history []byte
-	for range 32 {
+	for i := 0; i < 32; i++ {
 		contents = append(contents, block)
 		history = append(history, block...)
 	}
@@ -412,7 +412,7 @@ func TestEncoder_SmallDict(t *testing.T) {
 			for i := range encs {
 				t.Run(encNames[i], func(t *testing.T) {
 					// Encode twice to check restoration of the dictionary match table.
-					for range 2 {
+					for j := 0; j < 2; j++ {
 						b = encs[i].EncodeAll(decoded, b[:0])
 						tmp, err = dec.DecodeAll(b, tmp[:0])
 						if err != nil {
@@ -1219,7 +1219,7 @@ func TestSharedDecoderTrainedDictRace(t *testing.T) {
 	weights := map[byte]int{'e': 40, 't': 20, 'a': 12, 'o': 8, 'i': 6, 'n': 5, 's': 4, 'h': 3, 'r': 2}
 	var alphabet []byte
 	for c, n := range weights {
-		for range n {
+		for i := 0; i < n; i++ {
 			alphabet = append(alphabet, c)
 		}
 	}
@@ -1330,7 +1330,7 @@ func TestDecoderDictReuseAfterLargeStream(t *testing.T) {
 	}
 	defer dec.Close()
 
-	for i := range 3 {
+	for i := 0; i < 3; i++ {
 		if err := dec.Reset(hideLen{bytes.NewReader(frame)}); err != nil {
 			t.Fatalf("reset %d: %v", i, err)
 		}
@@ -1519,8 +1519,8 @@ func TestEncoderChooseCompWithDictTables(t *testing.T) {
 			var maxCount, total int
 			for s, v := range tc.counts {
 				h[s] = v
-				maxSym = max(maxSym, s)
-				maxCount = max(maxCount, int(v))
+				maxSym = compat.Max(maxSym, s)
+				maxCount = compat.Max(maxCount, int(v))
 				total += int(v)
 			}
 			cur.HistogramFinished(maxSym, maxCount)
@@ -1543,7 +1543,7 @@ func testEncodeFrame(e encoder, d *dict, src []byte, hint int64) []byte {
 	blk := e.Block()
 	dst := fh.appendTo(nil)
 	for len(src) > 0 {
-		todo := src[:min(len(src), int(fh.WindowSize), maxCompressedBlockSize)]
+		todo := src[:compat.Min(len(src), compat.Min(int(fh.WindowSize), maxCompressedBlockSize))]
 		src = src[len(todo):]
 		blk.pushOffsets()
 		e.Encode(blk, todo)
@@ -1659,7 +1659,7 @@ func TestBuildDictRepeatOffsets(t *testing.T) {
 	}
 	hist := text[:20<<10]
 	var samples [][]byte
-	for i := range 16 {
+	for i := 0; i < 16; i++ {
 		s := bytes.Repeat(hist[len(hist)-7:], 3)
 		samples = append(samples, append(s, text[(30+i)<<10:(31+i)<<10]...))
 	}
@@ -1696,10 +1696,10 @@ func TestDoubleFastEncoderDictDirtyShards(t *testing.T) {
 					t.Errorf("%s: allDirty = true, want false", name)
 				}
 				e.Reset(d, true)
-				if !slices.Equal(e.table[:], e.dictTable) {
+				if !compat.Equal(e.table[:], e.dictTable) {
 					t.Fatalf("%s: short table not restored to dictTable after Reset", name)
 				}
-				if !slices.Equal(e.longTable[:], e.dictLongTable) {
+				if !compat.Equal(e.longTable[:], e.dictLongTable) {
 					t.Fatalf("%s: long table not restored to dictLongTable after Reset", name)
 				}
 			}
@@ -1712,7 +1712,7 @@ func TestDoubleFastEncoderDictDirtyShards(t *testing.T) {
 			// Multi-block frame with small blocks.
 			e.Reset(d, false)
 			blk := e.Block()
-			for i := range 3 {
+			for i := 0; i < 3; i++ {
 				start := len(text) - (3-i)*64
 				e.Encode(blk, text[start:start+64])
 				blk.reset(nil)
@@ -1811,27 +1811,27 @@ func TestDictEncoderDirtyRestore(t *testing.T) {
 		{
 			name:     "fast",
 			enc:      fast,
-			tablesOK: func() bool { return slices.Equal(fast.table[:], fast.dictTable) },
+			tablesOK: func() bool { return compat.Equal(fast.table[:], fast.dictTable) },
 		},
 		{
 			name: "doubleFast",
 			enc:  dfast,
 			tablesOK: func() bool {
-				return slices.Equal(dfast.table[:], dfast.dictTable) && slices.Equal(dfast.longTable[:], dfast.dictLongTable)
+				return compat.Equal(dfast.table[:], dfast.dictTable) && compat.Equal(dfast.longTable[:], dfast.dictLongTable)
 			},
 		},
 		{
 			name: "better",
 			enc:  better,
 			tablesOK: func() bool {
-				return slices.Equal(better.table[:], better.dictTable) && slices.Equal(better.longTable[:], better.dictLongTable)
+				return compat.Equal(better.table[:], better.dictTable) && compat.Equal(better.longTable[:], better.dictLongTable)
 			},
 		},
 		{
 			name: "best",
 			enc:  best,
 			tablesOK: func() bool {
-				return slices.Equal(best.table[:], best.dictTable) && slices.Equal(best.longTable[:], best.dictLongTable)
+				return compat.Equal(best.table[:], best.dictTable) && compat.Equal(best.longTable[:], best.dictLongTable)
 			},
 			extra: func(t *testing.T) {
 				// Multi-block stream and ResetPrefix must restore cleanly.
@@ -1841,26 +1841,26 @@ func TestDictEncoderDirtyRestore(t *testing.T) {
 				blk.reset(nil)
 				best.Encode(blk, inputs[2])
 				best.Reset(d1, true)
-				if !slices.Equal(best.table[:], best.dictTable) || !slices.Equal(best.longTable[:], best.dictLongTable) {
+				if !compat.Equal(best.table[:], best.dictTable) || !compat.Equal(best.longTable[:], best.dictLongTable) {
 					t.Fatal("tables not restored after multi-block")
 				}
 				prefix := make([]byte, 64, 128)
 				copy(prefix, text[:64])
 				best.ResetPrefix(prefix)
 				best.Reset(d1, true)
-				if !slices.Equal(best.table[:], best.dictTable) || !slices.Equal(best.longTable[:], best.dictLongTable) {
+				if !compat.Equal(best.table[:], best.dictTable) || !compat.Equal(best.longTable[:], best.dictLongTable) {
 					t.Fatal("tables not restored after ResetPrefix")
 				}
 				const w = 32 << 10
 				mb := &bestFastEncoder{fastBase: fastBase{maxMatchOff: w, bufferReset: math.MaxInt32 - 2*w, lowMem: true}}
 				mb.Reset(d1, false)
-				for i := range 5 {
+				for i := 0; i < 5; i++ {
 					blk := mb.Block()
 					blk.reset(nil)
 					mb.Encode(blk, text[(64+32*i)<<10:(96+32*i)<<10])
 				}
 				mb.Reset(d1, true)
-				if !slices.Equal(mb.table[:], mb.dictTable) || !slices.Equal(mb.longTable[:], mb.dictLongTable) {
+				if !compat.Equal(mb.table[:], mb.dictTable) || !compat.Equal(mb.longTable[:], mb.dictLongTable) {
 					t.Fatal("tables not restored after history move-down")
 				}
 			},
@@ -1973,7 +1973,7 @@ func TestEncoder_DictSmallAndLargeBlocks(t *testing.T) {
 					dst.Reset()
 					enc.Reset(dst)
 					for rem := in; len(rem) > 0; {
-						n := min(len(rem), 30000)
+						n := compat.Min(len(rem), 30000)
 						if _, err := enc.Write(rem[:n]); err != nil {
 							t.Fatal(err)
 						}

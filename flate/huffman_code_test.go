@@ -6,8 +6,10 @@ package flate
 
 import (
 	"math/rand"
-	"slices"
+	"sort"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // checkCode verifies that codes is a complete prefix code for the
@@ -52,7 +54,7 @@ func checkCode(t *testing.T, freq []uint16, codes []hcode, maxBits int) (total i
 		ci := codes[i]
 		for _, j := range used[a+1:] {
 			cj := codes[j]
-			n := min(ci.len(), cj.len())
+			n := compat.Min(ci.len(), cj.len())
 			mask := uint64(1)<<n - 1
 			if ci.code64()&mask == cj.code64()&mask {
 				t.Fatalf("symbol %d (code %0*b) and symbol %d (code %0*b) overlap",
@@ -78,7 +80,7 @@ func countNonZero(freq []uint16) (n int) {
 func TestHuffmanGenerateOptimal(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	treeUsed := 0
-	for iter := range 2000 {
+	for iter := 0; iter < 2000; iter++ {
 		size := []int{literalCount, offsetCodeCount, codegenCodeCount}[iter%3]
 		maxBits := int32(15)
 		if size == codegenCodeCount {
@@ -87,7 +89,7 @@ func TestHuffmanGenerateOptimal(t *testing.T) {
 		freq := make([]uint16, size)
 		// Vary the number of used symbols and the skew of the distribution.
 		used := 3 + rng.Intn(size-2)
-		for range used {
+		for j := 0; j < used; j++ {
 			i := rng.Intn(size)
 			switch rng.Intn(3) {
 			case 0:
@@ -113,8 +115,9 @@ func TestHuffmanGenerateOptimal(t *testing.T) {
 			}
 		}
 		list = list[:count]
-		slices.SortFunc(list, func(a, b literalNode) int {
-			return (int(a.freq)<<10 + int(a.literal)) - (int(b.freq)<<10 + int(b.literal))
+		sort.Slice(list, func(i, j int) bool {
+			a, b := list[i], list[j]
+			return a.freq < b.freq || a.freq == b.freq && a.literal < b.literal
 		})
 
 		// Unrestricted tree construction. Only compare when it is within
@@ -124,17 +127,17 @@ func TestHuffmanGenerateOptimal(t *testing.T) {
 			continue
 		}
 		treeUsed++
-		treeCount = slices.Clone(treeCount)
+		treeCount = compat.Clone(treeCount)
 
 		// Reference: the length-limited construction.
 		ref := newHuffmanEncoder(size)
-		refCount := slices.Clone(ref.bitCounts(list, maxBits))
+		refCount := compat.Clone(ref.bitCounts(list, maxBits))
 
 		// assignEncodingAndSize reorders list, so give each call a copy.
 		tree := newHuffmanEncoder(size)
-		tree.assignEncodingAndSize(treeCount, slices.Clone(list), tree.codes)
+		tree.assignEncodingAndSize(treeCount, compat.Clone(list), tree.codes)
 		gotBits := checkCode(t, freq, tree.codes, int(maxBits))
-		ref.assignEncodingAndSize(refCount, slices.Clone(list), ref.codes)
+		ref.assignEncodingAndSize(refCount, compat.Clone(list), ref.codes)
 		wantBits := checkCode(t, freq, ref.codes, int(maxBits))
 
 		if gotBits != wantBits {
@@ -143,7 +146,7 @@ func TestHuffmanGenerateOptimal(t *testing.T) {
 
 		// generate must produce the same code as the tree construction.
 		h.generate(freq, maxBits)
-		if !slices.Equal(h.codes, tree.codes) {
+		if !compat.Equal(h.codes, tree.codes) {
 			t.Fatalf("iteration %d: generate produced a different code than treeBitCounts", iter)
 		}
 	}
@@ -162,9 +165,9 @@ func TestHuffmanGenerateLimit(t *testing.T) {
 		for used := 3; used <= 25; used++ {
 			freq := make([]uint16, literalCount)
 			a, b := 1, 1
-			for i := range used {
+			for i := 0; i < used; i++ {
 				freq[i*7] = uint16(a)
-				a, b = b, min(a+b, 65535)
+				a, b = b, compat.Min(a+b, 65535)
 			}
 			h := newHuffmanEncoder(literalCount)
 			h.generate(freq, maxBits)

@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // partialWriter accepts n bytes on its first call and may also return an
@@ -419,7 +421,7 @@ func TestInflateCheckpointResume(t *testing.T) {
 	// multiple blocks. Most boundaries land on non-byte-aligned bit positions,
 	// which exercises BitOffset on resume.
 	raw := make([]byte, 0, 256<<10)
-	for range 4000 {
+	for i := 0; i < 4000; i++ {
 		raw = append(raw, "the quick brown fox jumps over the lazy dog "...)
 		raw = append(raw, "Lorem ipsum dolor sit amet, consectetur "...)
 	}
@@ -431,7 +433,7 @@ func TestInflateCheckpointResume(t *testing.T) {
 	}
 	// Flushing adds stored blocks, which checkpoints after them must account for.
 	for i := 0; i < len(raw); i += 64 << 10 {
-		if _, err := w.Write(raw[i:min(i+64<<10, len(raw))]); err != nil {
+		if _, err := w.Write(raw[i:compat.Min(i+64<<10, len(raw))]); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.Flush(); err != nil {
@@ -524,7 +526,7 @@ func TestInflateCheckpointResume(t *testing.T) {
 func TestInflateCheckpointResetCP(t *testing.T) {
 	// Verify ResetCP applies a checkpoint to an existing reader.
 	var raw []byte
-	for range 4000 {
+	for i := 0; i < 4000; i++ {
 		raw = append(raw, "the quick brown fox jumps over the lazy dog "...)
 		raw = append(raw, "Lorem ipsum dolor sit amet, consectetur "...)
 	}
@@ -646,7 +648,7 @@ func TestFastLoopCorruptBitOff(t *testing.T) {
 	}{"plainReader", func(b []byte) io.Reader { return struct{ io.Reader }{bytes.NewReader(b)} }})
 
 	for _, kind := range []string{"dist31", "lit286", "lit1sym", "dist1sym"} {
-		for numLits := range 12 {
+		for numLits := 0; numLits < 12; numLits++ {
 			var bw []byte
 			var acc uint64
 			var nb uint
@@ -663,7 +665,7 @@ func TestFastLoopCorruptBitOff(t *testing.T) {
 			case "dist31", "lit286":
 				putBits(1, 1) // BFINAL=1
 				putBits(1, 2) // BTYPE=01 (fixed)
-				for range numLits {
+				for i := 0; i < numLits; i++ {
 					putBits(0x013, 9) // sym 144 (9 bits), rotates bitOff mod 8
 				}
 				if kind == "dist31" {
@@ -676,7 +678,7 @@ func TestFastLoopCorruptBitOff(t *testing.T) {
 			case "lit1sym", "dist1sym":
 				putBits(0, 1) // BFINAL=0
 				putBits(1, 2) // BTYPE=01 (fixed)
-				for range numLits {
+				for i := 0; i < numLits; i++ {
 					putBits(0x013, 9) // sym 144 (9 bits), rotates bitOff mod 8
 				}
 				putBits(0, 7) // EOB
@@ -690,7 +692,7 @@ func TestFastLoopCorruptBitOff(t *testing.T) {
 				putBits(0, 5)  // HDIST=0 -> ndist=1 (dist 0 only)
 				putBits(14, 4) // HCLEN=14 -> nclen=18
 				// Precode: sym 1 -> len 1 (code 0), sym 18 -> len 1 (code 1).
-				for i := range 18 {
+				for i := 0; i < 18; i++ {
 					if i == 2 || i == 17 {
 						putBits(1, 3)
 					} else {
@@ -800,7 +802,7 @@ func TestMaxCanonicalTableSizes(t *testing.T) {
 			idx++
 		}
 		for _, spec := range specs {
-			for range spec[1] {
+			for i := 0; i < spec[1]; i++ {
 				dst[idx] = uint8(spec[0])
 				idx++
 			}
@@ -897,8 +899,8 @@ func TestStoredBlockTransitions(t *testing.T) {
 					want = append(want, blk...)
 				}
 				if tc.withHuff {
-					win := want[max(0, len(want)-maxMatchOffset):]
-					huffPayload := append(bytes.Clone(win[:min(4096, len(win))]), win[max(0, len(win)-4096):]...)
+					win := want[compat.Max(0, len(want)-maxMatchOffset):]
+					huffPayload := append(bytes.Clone(win[:compat.Min(4096, len(win))]), win[compat.Max(0, len(win)-4096):]...)
 					stream = append(stream, compressBlock(win, huffPayload, true)...)
 					want = append(want, huffPayload...)
 				}
@@ -984,7 +986,7 @@ func TestStoredBlockTransitions(t *testing.T) {
 				for _, sz := range tc.blocks {
 					if sz < 0 {
 						blk := mkData(-sz, seed)
-						win := hist[max(0, len(hist)-maxMatchOffset):]
+						win := hist[compat.Max(0, len(hist)-maxMatchOffset):]
 						stream = append(stream, compressBlock(win, blk, false)...)
 						hist = append(hist, blk...)
 						want = append(want, blk...)
@@ -996,8 +998,8 @@ func TestStoredBlockTransitions(t *testing.T) {
 					}
 					seed++
 				}
-				win := hist[max(0, len(hist)-maxMatchOffset):]
-				h2 := append(bytes.Clone(win[:min(4000, len(win))]), win[max(0, len(win)-4000):]...)
+				win := hist[compat.Max(0, len(hist)-maxMatchOffset):]
+				h2 := append(bytes.Clone(win[:compat.Min(4000, len(win))]), win[compat.Max(0, len(win)-4000):]...)
 				stream = append(stream, compressBlock(win, h2, true)...)
 				want = append(want, h2...)
 

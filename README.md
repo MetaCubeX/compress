@@ -21,7 +21,7 @@ This package provides various compression algorithms.
 
 Use `go get github.com/klauspost/compress@latest` to add it to your project.
 
-This package will support the current Go version and 2 versions back.
+The main module supports Go 1.20 and later. The assembly generators and separate test modules may require newer Go versions.
 
 * Use the `nounsafe` tag to disable all use of the "unsafe" package.
 * Use the `noasm` tag to disable all assembly across packages.

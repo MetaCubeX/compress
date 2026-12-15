@@ -11,9 +11,10 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // TestZip64WriterCDGoldens checks that the archive/zip Writer emits a Central
@@ -99,6 +100,7 @@ func TestZip64WriterCDGoldens(t *testing.T) {
 	}
 
 	for _, path := range matches {
+		path := path
 		name := strings.TrimSuffix(filepath.Base(path), ".zsparse")
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -291,7 +293,7 @@ func compareCDSnapshots(t errReporter, want, got *cdSnapshot) {
 		}
 
 		// Zip64 sub-field presence/order, must match exactly.
-		if !slices.Equal(we.Z64ExtraFields, ge.Z64ExtraFields) {
+		if !compat.Equal(we.Z64ExtraFields, ge.Z64ExtraFields) {
 			t.Errorf("entry %d %q: Zip64 sub-field order = %v, want %v", i, we.Name, ge.Z64ExtraFields, we.Z64ExtraFields)
 		}
 		// ReaderVersion ≥ 45 whenever a Zip64 extra is present.
@@ -548,7 +550,7 @@ func hexDump(data []byte) string {
 	}
 	var b strings.Builder
 	for i := 0; i < len(data); i += 16 {
-		end := min(i+16, len(data))
+		end := compat.Min(i+16, len(data))
 		fmt.Fprintf(&b, "%04x  % x\n", i, data[i:end])
 	}
 	return b.String()

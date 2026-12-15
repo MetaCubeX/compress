@@ -459,7 +459,9 @@ func (r *Reader) DecodeConcurrent(w io.Writer, concurrent int) (written int64, e
 	}
 	// Writer
 	var wg sync.WaitGroup
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		for toWrite := range queue {
 			entry := <-toWrite
 			reUse <- toWrite
@@ -486,7 +488,7 @@ func (r *Reader) DecodeConcurrent(w io.Writer, concurrent int) (written int64, e
 			}
 			aWritten += int64(n)
 		}
-	})
+	}()
 
 	defer func() {
 		if r.err != nil {
@@ -1057,7 +1059,7 @@ func (r *Reader) ReadByte() (byte, error) {
 		return c, nil
 	}
 	var tmp [1]byte
-	for range 10 {
+	for i := 0; i < 10; i++ {
 		n, err := r.Read(tmp[:])
 		if err != nil {
 			return 0, err

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/zstd/internal/xxhash"
 )
 
@@ -241,7 +242,7 @@ func (d *frameDec) reset(br byteBuffer) error {
 
 	if d.WindowSize == 0 && d.SingleSegment {
 		// We may not need window in this case.
-		d.WindowSize = max(d.FrameContentSize, MinWindowSize)
+		d.WindowSize = compat.Max(d.FrameContentSize, MinWindowSize)
 		if d.WindowSize > d.o.maxDecodedSize {
 			if debugDecoder {
 				printf("window size %d > max %d\n", d.WindowSize, d.o.maxWindowSize)

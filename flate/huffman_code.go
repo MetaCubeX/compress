@@ -7,6 +7,8 @@ package flate
 import (
 	"math"
 	"math/bits"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 const (
@@ -98,7 +100,7 @@ func generateFixedLiteralEncoding() *huffmanEncoder {
 	h := newHuffmanEncoder(literalCount)
 	codes := h.codes
 	var ch uint16
-	for ch = range uint16(literalCount) {
+	for ch = uint16(0); ch < literalCount; ch++ {
 		var bits uint16
 		var size uint8
 		switch {
@@ -182,9 +184,9 @@ func (h *huffmanEncoder) treeBitCounts(list []literalNode) ([]int32, int) {
 	parent := h.nodeParent[:2*n-1]
 	freq := h.nodeFreq[:n-1]
 	leafPos, nodePos := 0, 0
-	for k := range n - 1 {
+	for k := 0; k < n-1; k++ {
 		var f int32
-		for range 2 {
+		for i := 0; i < 2; i++ {
 			if leafPos < n && (nodePos >= k || int32(list[leafPos].freq) <= freq[nodePos]) {
 				f += int32(list[leafPos].freq)
 				parent[leafPos] = uint16(n + k)
@@ -202,7 +204,7 @@ func (h *huffmanEncoder) treeBitCounts(list []literalNode) ([]int32, int) {
 	// Reuse freq as the depth of the internal nodes.
 	depth := freq
 	bitCount := h.bitCount[:]
-	clear(bitCount)
+	compat.Clear(bitCount)
 	depth[n-2] = 0
 	maxBits := 0
 	for k := 2*n - 3; k >= 0; k-- {
@@ -216,7 +218,7 @@ func (h *huffmanEncoder) treeBitCounts(list []literalNode) ([]int32, int) {
 			return nil, int(d)
 		}
 		bitCount[d]++
-		maxBits = max(maxBits, int(d))
+		maxBits = compat.Max(maxBits, int(d))
 	}
 	return bitCount[:maxBits+1], maxBits
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/cpuinfo"
 	"github.com/klauspost/compress/internal/le"
 	"github.com/klauspost/compress/zip"
@@ -459,16 +460,16 @@ func testDecompressCorruptStaysInBounds(t *testing.T, fourStreams bool) {
 				// the jump table can express, or one stream.
 				var src []byte
 				if fourStreams {
-					stream := min(size, 65535)
+					stream := compat.Min(size, 65535)
 					src = make([]byte, 6+4*stream)
-					for i := range 3 {
+					for i := 0; i < 3; i++ {
 						src[i*2] = byte(stream)
 						src[i*2+1] = byte(stream >> 8)
 					}
 					for i := 6; i < len(src); i++ {
 						src[i] = next()
 					}
-					for i := range 4 {
+					for i := 0; i < 4; i++ {
 						src[6+(i+1)*stream-1] |= 0x80
 					}
 					_, err = decompress4XGuarded(t, dec.Decoder(), size, src)
@@ -541,7 +542,7 @@ func testDecompressStreamEndsIn01(t *testing.T, fourStreams bool) {
 			if fourStreams {
 				// Walk the jump table to find each stream's final byte.
 				start := 6
-				for i := range 4 {
+				for i := 0; i < 4; i++ {
 					end := len(streams)
 					if i < 3 {
 						end = start + (int(streams[i*2]) | int(streams[i*2+1])<<8)

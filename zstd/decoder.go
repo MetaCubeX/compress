@@ -11,11 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"math"
 	"sync"
 	"sync/atomic"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/pool"
 	"github.com/klauspost/compress/zstd/internal/xxhash"
 )
@@ -295,7 +295,12 @@ func (d *Decoder) ResetWithOptions(r io.Reader, opts ...DOption) error {
 		return d.current.err
 	}
 	next := *d.publishedOptions.Load()
-	next.dicts = maps.Clone(next.dicts)
+	if dicts := next.dicts; dicts != nil {
+		next.dicts = make(map[uint32]*dict, len(dicts))
+		for id, d := range dicts {
+			next.dicts[id] = d
+		}
+	}
 	next.resetOpt = true
 	for _, o := range opts {
 		if err := o(&next); err != nil {
@@ -463,7 +468,7 @@ func (d *Decoder) decodeAll(input, dst []byte, o decoderOptions) ([]byte, error)
 			// The content size is only checked once the frame is decoded, so
 			// allocate no more than the rest of the input can decode to (each
 			// block is at least 4 bytes) and only what fits in an int.
-			size := min(frame.FrameContentSize, uint64(len(frame.bBuf))*(maxCompressedBlockSize/4))
+			size := compat.Min(frame.FrameContentSize, uint64(len(frame.bBuf))*(maxCompressedBlockSize/4))
 			if size <= math.MaxInt-compressedBlockOverAlloc-uint64(len(dst)) && cap(dst)-len(dst) < int(size) {
 				dst2 := make([]byte, len(dst), len(dst)+int(size)+compressedBlockOverAlloc)
 				copy(dst2, dst)
@@ -474,7 +479,7 @@ func (d *Decoder) decodeAll(input, dst []byte, o decoderOptions) ([]byte, error)
 		if cap(dst) == 0 && !frame.o.limitToCap {
 			// Allocate len(input) * 2 by default if nothing is provided
 			// and we didn't get frame content size.
-			size := min(
+			size := compat.Min(
 				// Cap to 1 MB.
 				len(input)*2, 1<<20)
 			if uint64(size) > frame.o.maxDecodedSize {

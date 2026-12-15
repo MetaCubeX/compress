@@ -212,13 +212,23 @@ func (g *readGuard) start() bool {
 
 // done ends a Read and reports whether it must release the decoder.
 func (g *readGuard) done() bool {
-	return g.state.And(^uint32(guardReading))&guardClosed != 0
+	for {
+		state := g.state.Load()
+		if g.state.CompareAndSwap(state, state&^guardReading) {
+			return state&guardClosed != 0
+		}
+	}
 }
 
 // close marks the body closed and reports whether Close must release the
 // decoder, which is when no Read is in progress.
 func (g *readGuard) close() bool {
-	return g.state.Or(guardClosed) == 0
+	for {
+		state := g.state.Load()
+		if g.state.CompareAndSwap(state, state|guardClosed) {
+			return state == 0
+		}
+	}
 }
 
 var gzReaderPool sync.Pool

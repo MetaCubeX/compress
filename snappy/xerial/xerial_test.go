@@ -19,7 +19,7 @@ var snappyStreamTestCases = map[string][]byte{
 func makeMassive(input string, numCopies int) string {
 	outBuff := make([]byte, len(input)*numCopies)
 	in := []byte(input)
-	for i := range numCopies {
+	for i := 0; i < numCopies; i++ {
 		start := i * len(in)
 		copy(outBuff[start:], in)
 	}

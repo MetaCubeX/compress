@@ -56,7 +56,7 @@ func TestTransportReuseRequest(t *testing.T) {
 				t.Fatal(err)
 			}
 			req.Header.Set("X-Custom", "preserved")
-			for attempt := range 2 {
+			for attempt := 0; attempt < 2; attempt++ {
 				resp, err := client.Do(req)
 				if err != nil {
 					t.Fatal(err)

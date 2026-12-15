@@ -5,13 +5,14 @@
 package zip
 
 import (
-	"cmp"
 	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"slices"
+	"sort"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // A sparseFile represents an archive as a sequence of non-zero byte spans
@@ -50,16 +51,16 @@ func (f *sparseFile) ReadAt(p []byte, off int64) (int, error) {
 	if off >= f.Size {
 		return 0, io.EOF
 	}
-	end := min(off+int64(len(p)), f.Size)
+	end := compat.Min(off+int64(len(p)), f.Size)
 	n := int(end - off)
-	clear(p[:n])
+	compat.Clear(p[:n])
 	for _, s := range f.Spans {
 		sEnd := s.Offset + int64(len(s.Data))
 		if sEnd <= off || s.Offset >= end {
 			continue
 		}
-		from := max(s.Offset, off)
-		to := min(sEnd, end)
+		from := compat.Max(s.Offset, off)
+		to := compat.Min(sEnd, end)
 		copy(p[from-off:to-off], s.Data[from-s.Offset:to-s.Offset])
 	}
 	if n < len(p) {
@@ -168,8 +169,8 @@ func readSparse(r io.Reader) (*sparseFile, error) {
 			return nil, err
 		}
 	}
-	if !slices.IsSortedFunc(f.Spans, func(a, b sparseSpan) int {
-		return cmp.Compare(a.Offset, b.Offset)
+	if !sort.SliceIsSorted(f.Spans, func(i, j int) bool {
+		return f.Spans[i].Offset < f.Spans[j].Offset
 	}) {
 		return nil, errors.New("sparseFile: spans not sorted")
 	}
@@ -219,7 +220,7 @@ type sparseBuffer struct {
 func (t *sparseBuffer) Write(p []byte) (int, error) {
 	n := len(p)
 	for len(p) > 0 {
-		k := min(len(p), sparseChunk)
+		k := compat.Min(len(p), sparseChunk)
 		chunk := p[:k]
 		if isAllZero(chunk) {
 			t.cur = nil

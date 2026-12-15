@@ -3,18 +3,20 @@ package zstd
 import (
 	"math/rand"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 func TestFSEMinNewSize(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
-	for i := range 20000 {
+	for i := 0; i < 20000; i++ {
 		var enc fseEncoder
 		h := enc.Histogram()
 		symbols := 2 + rng.Intn(maxMatchLengthSymbol)
 		nonZero := 2 + rng.Intn(symbols-1)
 		n := nonZero + rng.Intn([]int{8, 64, 1024, 8192}[i%4])
 		var maxCount, total int
-		for range n {
+		for i := 0; i < n; i++ {
 			s := rng.Intn(symbols)
 			if rng.Intn(4) == 0 {
 				// Skew towards few symbols.
@@ -24,12 +26,12 @@ func TestFSEMinNewSize(t *testing.T) {
 				s -= s % (symbols/nonZero + 1)
 			}
 			h[s]++
-			maxCount = max(maxCount, int(h[s]))
+			maxCount = compat.Max(maxCount, int(h[s]))
 			total++
 		}
 		h[symbols-1]++
 		total++
-		maxCount = max(maxCount, int(h[symbols-1]))
+		maxCount = compat.Max(maxCount, int(h[symbols-1]))
 		if maxCount == total {
 			continue
 		}

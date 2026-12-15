@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/le"
 )
 
@@ -255,9 +256,9 @@ func (d *compressor) fillWindow(b []byte) {
 
 	// Calculate 256 hashes at the time (more L1 cache hits)
 	loops := (n + 256 - minMatchLength) / 256
-	for j := range loops {
+	for j := 0; j < loops; j++ {
 		startindex := j * 256
-		end := min(startindex+256+minMatchLength-1, n)
+		end := compat.Min(startindex+256+minMatchLength-1, n)
 		tocheck := d.window[startindex:end]
 		dstSize := len(tocheck) - minMatchLength + 1
 
@@ -288,12 +289,12 @@ func (d *compressor) fillWindow(b []byte) {
 // We only look at chainCount possibilities before giving up.
 // pos = s.index, prevHead = s.chainHead-s.hashOffset, prevLength=minMatchLength-1, lookahead
 func (d *compressor) findMatch(pos int, prevHead int, lookahead int) (length, offset int, ok bool) {
-	minMatchLook := min(lookahead, maxMatchLength)
+	minMatchLook := compat.Min(lookahead, maxMatchLength)
 
 	win := d.window[0 : pos+minMatchLook]
 
 	// We quit when we get a match that's at least nice long
-	nice := min(d.nice, len(win)-pos)
+	nice := compat.Min(d.nice, len(win)-pos)
 
 	// If we've got a match that's good enough, only look in 1/4 the chain.
 	tries := d.chain
@@ -301,7 +302,7 @@ func (d *compressor) findMatch(pos int, prevHead int, lookahead int) (length, of
 
 	wEnd := win[pos+length]
 	wPos := win[pos:]
-	minIndex := max(pos-windowSize, 0)
+	minIndex := compat.Max(pos-windowSize, 0)
 	offset = 0
 
 	// The gain estimate below needs the tables that deflateLazy only
@@ -519,7 +520,7 @@ func (d *compressor) deflateLazy() {
 		prevOffset := s.offset
 		s.length = minMatchLength - 1
 		s.offset = 0
-		minIndex := max(s.index-windowSize, 0)
+		minIndex := compat.Max(s.index-windowSize, 0)
 
 		if s.chainHead-s.hashOffset >= minIndex && lookahead > prevLength && prevLength < d.lazy {
 			if newLength, newOffset, ok := d.findMatch(s.index, s.chainHead-s.hashOffset, lookahead); ok {
@@ -539,7 +540,7 @@ func (d *compressor) deflateLazy() {
 			if prevLength < maxMatchLength-checkOff {
 				prevIndex := s.index - 1
 				if prevIndex+prevLength < s.maxInsertIndex {
-					end := min(lookahead, maxMatchLength+checkOff)
+					end := compat.Min(lookahead, maxMatchLength+checkOff)
 					end += prevIndex
 
 					// Hash at match end.
@@ -636,9 +637,9 @@ func (d *compressor) deflateLazy() {
 			// table.
 			newIndex := s.index + prevLength - 1
 			// Calculate missing hashes
-			end := min(newIndex, s.maxInsertIndex)
+			end := compat.Min(newIndex, s.maxInsertIndex)
 			end += minMatchLength - 1
-			startindex := min(s.index+1, s.maxInsertIndex)
+			startindex := compat.Min(s.index+1, s.maxInsertIndex)
 			tocheck := d.window[startindex:end]
 			dstSize := len(tocheck) - minMatchLength + 1
 			if dstSize > 0 {

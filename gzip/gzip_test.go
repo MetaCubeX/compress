@@ -324,7 +324,7 @@ func testFile(i, level int, t *testing.T) {
 	if len(testbuf) != i*dl {
 		// Make results predictable
 		testbuf = make([]byte, i*dl)
-		for j := range i {
+		for j := 0; j < i; j++ {
 			copy(testbuf[j*dl:j*dl+dl], dat)
 		}
 	}
@@ -403,7 +403,7 @@ func testFileWindow(i, window int, t *testing.T) {
 	if len(testbuf) != i*dl {
 		// Make results predictable
 		testbuf = make([]byte, i*dl)
-		for j := range i {
+		for j := 0; j < i; j++ {
 			copy(testbuf[j*dl:j*dl+dl], dat)
 		}
 	}

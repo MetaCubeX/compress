@@ -14,6 +14,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/fuzz"
 	"github.com/klauspost/compress/internal/lz4ref"
 	"github.com/klauspost/compress/internal/snapref"
@@ -406,7 +407,7 @@ func FuzzLZ4Block(f *testing.F) {
 			if wantErr == nil {
 				n = len(want) + delta
 			}
-			n = max(n, 0)
+			n = compat.Max(n, 0)
 			buf := bytes.Repeat([]byte{0xaa}, n+guard)
 			got, gotN, err := conv(buf[:0:n], src)
 			if bytes.Count(buf[n:], []byte{0xaa}) != guard {
@@ -540,9 +541,9 @@ func TestLZ4ConvertBlockDstBounds(t *testing.T) {
 			}
 			return append(b, byte(v))
 		}
-		tok := byte(min(ll, 15)) << 4
+		tok := byte(compat.Min(ll, 15)) << 4
 		if ml > 0 {
-			tok |= byte(min(ml-4, 15))
+			tok |= byte(compat.Min(ml-4, 15))
 		}
 		b = append(b, tok)
 		if ll >= 15 {

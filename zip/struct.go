@@ -22,6 +22,7 @@ fields must be used instead.
 package zip
 
 import (
+	"fmt"
 	"io/fs"
 	"path"
 	"time"
@@ -195,7 +196,11 @@ func (fi headerFileInfo) Sys() any          { return fi.fh }
 func (fi headerFileInfo) Info() (fs.FileInfo, error) { return fi, nil }
 
 func (fi headerFileInfo) String() string {
-	return fs.FormatFileInfo(fi)
+	name := fi.Name()
+	if fi.IsDir() {
+		name += "/"
+	}
+	return fmt.Sprintf("%s %d %s %s", fi.Mode(), fi.Size(), fi.ModTime().Format(time.DateTime), name)
 }
 
 // FileInfoHeader creates a partially-populated [FileHeader] from an

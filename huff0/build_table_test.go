@@ -110,7 +110,7 @@ func TestBuildCTableSingleSymbol(t *testing.T) {
 
 func TestBuildCTableEstimateAndCanUse(t *testing.T) {
 	var count [256]uint32
-	for i := range 32 {
+	for i := 0; i < 32; i++ {
 		count[i] = uint32(32 - i) // skewed
 	}
 	var s Scratch
@@ -211,7 +211,7 @@ func TestBuildCTableRoundtrip(t *testing.T) {
 func TestAppendTableRoundtrip(t *testing.T) {
 	var count [256]uint32
 	rng := rand.New(rand.NewSource(99))
-	for i := range 64 {
+	for i := 0; i < 64; i++ {
 		count[i] = uint32(1 + rng.Intn(1000))
 	}
 	var src Scratch

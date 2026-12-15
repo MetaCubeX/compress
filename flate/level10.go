@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/bits"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/le"
 )
 
@@ -111,9 +112,9 @@ func newUltraEnc() *ultraEnc {
 func (e *ultraEnc) reset() {
 	end := int64(e.cur) + int64(len(e.hist))
 	if end+maxMatchOffset+ultraChunk >= int64(e.bufferReset) {
-		clear(e.hashTable[:])
-		clear(e.hashTable3[:])
-		clear(e.bt[:])
+		compat.Clear(e.hashTable[:])
+		compat.Clear(e.hashTable3[:])
+		compat.Clear(e.bt[:])
 		end = 2
 	}
 	e.cur = int32(end)
@@ -140,7 +141,7 @@ func (e *ultraEnc) loadDict(dict []byte) {
 // Positions after a long match, or too close to the end to search, are
 // inserted later, so their window must stay.
 func (e *ultraEnc) pending() int32 {
-	return min(e.parsed, e.nextToUpdate-e.cur, e.next3-e.cur)
+	return compat.Min(e.parsed, compat.Min(e.nextToUpdate-e.cur, e.next3-e.cur))
 }
 
 // slide drops history that no match can reach.
@@ -156,7 +157,7 @@ func (e *ultraEnc) slide() {
 // rebase shifts positions down before they overflow.
 // The shift is a multiple of the tree size, so nodes keep their slots.
 func (e *ultraEnc) rebase() {
-	keep := max(e.lowLimit, e.cur+e.pending()-ultraMaxDist-1)
+	keep := compat.Max(e.lowLimit, e.cur+e.pending()-ultraMaxDist-1)
 	sh := (keep - 2) &^ ultraBtMask
 	ultraShift(e.hashTable[:], keep, sh)
 	ultraShift(e.hashTable3[:], keep, sh)
@@ -165,8 +166,8 @@ func (e *ultraEnc) rebase() {
 	}
 	// cur may go negative; positions below lowLimit are never used.
 	e.cur -= sh
-	e.nextToUpdate = max(e.nextToUpdate, keep) - sh
-	e.next3 = max(e.next3, keep) - sh
+	e.nextToUpdate = compat.Max(e.nextToUpdate, keep) - sh
+	e.next3 = compat.Max(e.next3, keep) - sh
 	e.lowLimit = keep - sh
 }
 
@@ -196,8 +197,8 @@ func (e *ultraEnc) encode(w *huffmanBitWriter, src []byte, sync bool) {
 	}
 	for e.parsed < to && w.err == nil {
 		start := e.parsed
-		e.nextToUpdate = max(e.nextToUpdate, e.lowLimit)
-		e.next3 = max(e.next3, e.lowLimit)
+		e.nextToUpdate = compat.Max(e.nextToUpdate, e.lowLimit)
+		e.next3 = compat.Max(e.next3, e.lowLimit)
 		rend := e.findMatches(start, to, end)
 		e.parseRegion(w, start, rend)
 		e.parsed = rend
@@ -223,7 +224,7 @@ func (e *ultraEnc) findMatches(start, to, iend int32) int32 {
 		if n > 0 {
 			if l := int32(e.matches[n-1] >> 16 & 0x1ff); l >= ultraNice {
 				// Skipped positions are inserted into the tree by the next search.
-				for range l - 1 {
+				for i := int32(0); i < l-1; i++ {
 					hdr = append(hdr, int32(len(cache)))
 					cache = append(cache, 0)
 				}
@@ -246,9 +247,9 @@ func (e *ultraEnc) getMatches(ip, iend int32) int {
 	e.nextToUpdate = curr + 1
 	bestLength := int32(2)
 	mnum := 0
-	if i3 := e.findHash3(curr); i3 >= max(e.lowLimit, curr-ultraMaxDist) &&
+	if i3 := e.findHash3(curr); i3 >= compat.Max(e.lowLimit, curr-ultraMaxDist) &&
 		(le.Load32(e.hist, ip)^le.Load32(e.hist, i3-e.cur))&0xffffff == 0 {
-		if ml := ultraCount(e.hist, ip, i3-e.cur, min(iend, ip+maxMatchLength)); ml >= 3 {
+		if ml := ultraCount(e.hist, ip, i3-e.cur, compat.Min(iend, ip+maxMatchLength)); ml >= 3 {
 			bestLength = ml
 			e.matches[0] = ultraEntry(ml, uint32(curr-i3))
 			mnum = 1
@@ -275,11 +276,11 @@ func (e *ultraEnc) btInsert(ip, iend int32, record bool, mnum int, bestLength in
 	curr := cur + ip
 	src := e.hist
 	bt := &e.bt
-	limit := min(iend, ip+maxMatchLength)
+	limit := compat.Min(iend, ip+maxMatchLength)
 	h := ultraHash4(le.Load32(src, ip))
 	matchIndex := int32(e.hashTable[h])
 	e.hashTable[h] = uint32(curr)
-	windowLow := max(e.lowLimit, curr-ultraMaxDist)
+	windowLow := compat.Max(e.lowLimit, curr-ultraMaxDist)
 	node := &bt[uint32(curr)&ultraBtMask]
 	smallerP, largerP := &node[0], &node[1]
 	var cs, cl int32
@@ -287,7 +288,7 @@ func (e *ultraEnc) btInsert(ip, iend int32, record bool, mnum int, bestLength in
 		next := &bt[uint32(matchIndex)&ultraBtMask]
 		m := matchIndex - cur
 		// Bytes before min(cs, cl) are known to match.
-		ml := min(cs, cl)
+		ml := compat.Min(cs, cl)
 		if n, ok := ultraCount8(src, ip+ml, m+ml, limit); ok {
 			ml += n
 		} else {
@@ -392,7 +393,7 @@ func (e *ultraEnc) parseRegion(w *huffmanBitWriter, start, end int32) {
 		return
 	}
 	// Parse the region with one code to find where its statistics change.
-	for range ultraSplitPasses {
+	for i := 0; i < ultraSplitPasses; i++ {
 		e.dp(0, n, &e.costs, ultraRegionSpan)
 		e.countFreqs(0, n)
 		e.buildCodes(&e.costs)
@@ -412,7 +413,7 @@ func (e *ultraEnc) parseBlock(w *huffmanBitWriter, bs, be int32) {
 	bestBits := math.MaxInt
 	var next ultraCosts
 	choice := e.choice[bs:be]
-	for range ultraPasses {
+	for i := 0; i < ultraPasses; i++ {
 		e.dp(bs, be, &e.costs, maxMatchLength)
 		e.countFreqs(bs, be)
 		b := e.buildCodes(&next)
@@ -437,8 +438,8 @@ func (e *ultraEnc) parseBlock(w *huffmanBitWriter, bs, be int32) {
 // since short matches rarely pay off then.
 func (e *ultraEnc) defaultCosts() (matched int32) {
 	f := &e.freqs
-	clear(f.lit[:])
-	clear(f.off[:])
+	compat.Clear(f.lit[:])
+	compat.Clear(f.off[:])
 	src := e.src
 	n := int32(len(src))
 	for _, b := range src {
@@ -452,16 +453,16 @@ func (e *ultraEnc) defaultCosts() (matched int32) {
 	}
 	minLen := int32(ultraGreedyMin)
 	if used < len(ultraMinLens) {
-		minLen = max(minLen, int32(ultraMinLens[used]))
+		minLen = compat.Max(minLen, int32(ultraMinLens[used]))
 	}
-	clear(f.lit[:256])
+	compat.Clear(f.lit[:256])
 	cache := e.cache
 	hdr := e.hdr
 	for i := int32(0); i < n; {
 		h := hdr[i]
 		if cache[h] > 0 {
 			m := cache[h-1]
-			if l := min(int32(m>>16&0x1ff), n-i); l >= minLen {
+			if l := compat.Min(int32(m>>16&0x1ff), n-i); l >= minLen {
 				f.lit[lengthCodesStart+int(lengthCodes[l-baseMatchLength])]++
 				f.off[m>>25]++
 				e.choice[i] = uint32(l)<<16 | m&^(0x1ff<<16)
@@ -509,12 +510,12 @@ func (e *ultraEnc) dp(bs, be int32, c *ultraCosts, span int32) {
 			l := int32(baseMatchLength)
 			ci := cost[i:]
 			for k, m := range ms {
-				ml := min(int32(m>>16&0x1ff), limit)
+				ml := compat.Min(int32(m>>16&0x1ff), limit)
 				if l > ml {
 					continue
 				}
 				// Region passes only try the longest lengths of each match.
-				l = max(l, ml-span)
+				l = compat.Max(l, ml-span)
 				lcs := c.length[l : ml+1]
 				cs := ci[l : ml+1]
 				cs = cs[:len(lcs)]
@@ -540,8 +541,8 @@ func (e *ultraEnc) dp(bs, be int32, c *ultraCosts, span int32) {
 // countFreqs counts the symbols of the parse of src[bs:be].
 func (e *ultraEnc) countFreqs(bs, be int32) {
 	f := &e.freqs
-	clear(f.lit[:])
-	clear(f.off[:])
+	compat.Clear(f.lit[:])
+	compat.Clear(f.off[:])
 	src := e.src
 	choice := e.choice
 	for i := bs; i < be; {
@@ -602,14 +603,14 @@ func (e *ultraEnc) split(a, b int, ends *[]int32) {
 	if b-a >= 2 {
 		bestK, bestEst := 0, e.estimate(a, b)
 		try := func(lo, hi, step int) {
-			for k := max(lo, a+1); k < min(hi, b); k += step {
+			for k := compat.Max(lo, a+1); k < compat.Min(hi, b); k += step {
 				if v := e.estimate(a, k) + e.estimate(k, b); v < bestEst {
 					bestK, bestEst = k, v
 				}
 			}
 		}
 		// Look at most ultraSplitTries starts, then around the best of them.
-		step := max(1, (b-a)/ultraSplitTries)
+		step := compat.Max(1, (b-a)/ultraSplitTries)
 		try(a+step, b, step)
 		if step > 1 && bestK != 0 {
 			try(bestK-step+1, bestK+step, 1)
@@ -659,11 +660,11 @@ func (e *ultraEnc) estimate(a, b int) float64 {
 	for s := lengthCodesStart; s < literalCount; s++ {
 		extra += (pb[s] - pa[s]) * uint32(lengthExtraBits[s-lengthCodesStart])
 	}
-	for s := range offsetCodeCount {
+	for s := 0; s < offsetCodeCount; s++ {
 		extra += (pb[literalCount+s] - pa[literalCount+s]) * uint32(offsetExtraBits[s])
 	}
 	bits += ultraHeaderBase + ultraHeaderPerSym*float64(used) + float64(extra)
-	return min(bits, float64(e.stored(a, b)))
+	return math.Min(bits, float64(e.stored(a, b)))
 }
 
 // exact returns the size in bits of units a to b as one dynamic or stored block.
@@ -674,12 +675,12 @@ func (e *ultraEnc) exact(a, b int) int {
 	for s := range f.lit {
 		f.lit[s] = pb[s] - pa[s]
 	}
-	for s := range offsetCodeCount {
+	for s := 0; s < offsetCodeCount; s++ {
 		f.off[s] = pb[literalCount+s] - pa[literalCount+s]
 	}
 	f.lit[endBlockMarker] = 1
 	var c ultraCosts
-	return min(e.buildCodes(&c), e.stored(a, b))
+	return compat.Min(e.buildCodes(&c), e.stored(a, b))
 }
 
 // buildCodes builds Huffman codes for e.freqs, sets c to the costs they give,
@@ -689,10 +690,10 @@ func (e *ultraEnc) buildCodes(c *ultraCosts) int {
 	f := &e.freqs
 	var mx uint32
 	for _, v := range f.lit {
-		mx = max(mx, v)
+		mx = compat.Max(mx, v)
 	}
 	for _, v := range f.off {
-		mx = max(mx, v)
+		mx = compat.Max(mx, v)
 	}
 	shift := 0
 	for mx>>shift > math.MaxUint16 {
@@ -702,7 +703,7 @@ func (e *ultraEnc) buildCodes(c *ultraCosts) int {
 		if v == 0 {
 			return 0
 		}
-		return uint16(max(v>>shift, 1))
+		return uint16(compat.Max(v>>shift, 1))
 	}
 	numLit := literalCount
 	for i, v := range f.lit {
@@ -833,7 +834,7 @@ func (e *ultraEnc) checkMatch(i, l int32, dist uint32) {
 	if dist == 0 || dist > ultraMaxDist || int32(dist) > p+e.cur-e.lowLimit || l > maxMatchLength {
 		panic(fmt.Sprintf("invalid match at %d: length %d, distance %d", p, l, dist))
 	}
-	for k := range l {
+	for k := int32(0); k < l; k++ {
 		if e.hist[p+k] != e.hist[p+k-int32(dist)] {
 			panic(fmt.Sprintf("match at %d, length %d, distance %d differs at %d", p, l, dist, k))
 		}

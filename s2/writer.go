@@ -145,7 +145,9 @@ func (w *Writer) Reset(writer io.Writer) {
 	w.output = toWrite
 
 	// Start a writer goroutine that will write all output in order.
-	w.writerWg.Go(func() {
+	w.writerWg.Add(1)
+	go func() {
+		defer w.writerWg.Done()
 
 		// Get a queued write.
 		for write := range toWrite {
@@ -177,7 +179,7 @@ func (w *Writer) Reset(writer io.Writer) {
 			// This can be used for synchronizing flushes.
 			close(write)
 		}
-	})
+	}()
 }
 
 // Write satisfies the io.Writer interface.

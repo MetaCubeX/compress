@@ -5,7 +5,11 @@
 
 package s2
 
-import "math/bits"
+import (
+	"math/bits"
+
+	"github.com/klauspost/compress/internal/compat"
+)
 
 // The small Snappy matcher retains the original hash keys in a compact local table.
 // Larger blocks keep their direct stack arrays.
@@ -58,7 +62,7 @@ func encodeBlockBetterSnappyGoSmall(dst, src []byte) (d int) {
 		nextS := 0
 		for {
 			// Next src position to check
-			nextS = min(s+(s-nextEmit)>>6+1, s+maxSkip)
+			nextS = compat.Min(s+(s-nextEmit)>>6+1, s+maxSkip)
 
 			if nextS > sLimit {
 				goto emitRemainder

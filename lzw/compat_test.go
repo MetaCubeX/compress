@@ -12,6 +12,8 @@ import (
 	"io"
 	"math/rand"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // readAll reads r in chunks of the given size, returning what was decoded and
@@ -140,7 +142,7 @@ func runs(rng *rand.Rand, n int) []byte {
 // TestStdCompatCorrupt feeds arbitrary bytes to both decoders.
 func TestStdCompatCorrupt(t *testing.T) {
 	rng := rand.New(rand.NewSource(2))
-	for i := range 2000 {
+	for i := 0; i < 2000; i++ {
 		in := randBytes(rng, rng.Intn(300))
 		for _, order := range []Order{LSB, MSB} {
 			for _, litWidth := range []int{2, 5, 8} {
@@ -213,7 +215,7 @@ func stdEncode(tb testing.TB, raw []byte, order Order, litWidth int, chunk int) 
 	var buf bytes.Buffer
 	w := stdlzw.NewWriter(&buf, stdlzw.Order(order), litWidth)
 	for len(raw) > 0 {
-		n := min(chunk, len(raw))
+		n := compat.Min(chunk, len(raw))
 		if _, err := w.Write(raw[:n]); err != nil {
 			tb.Fatal(err)
 		}
@@ -230,7 +232,7 @@ func lzwEncodeChunked(tb testing.TB, raw []byte, order Order, litWidth int, chun
 	var buf bytes.Buffer
 	w := NewWriter(&buf, order, litWidth)
 	for len(raw) > 0 {
-		n := min(chunk, len(raw))
+		n := compat.Min(chunk, len(raw))
 		if _, err := w.Write(raw[:n]); err != nil {
 			tb.Fatal(err)
 		}

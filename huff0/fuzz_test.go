@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/cpuinfo"
 	"github.com/klauspost/compress/internal/fuzz"
 )
@@ -19,7 +20,7 @@ func FuzzCompress(f *testing.F) {
 	prev := strings.Repeat("the quick brown fox jumps over the lazy dog ", 100) + "\x01\x02\x03\x04"
 	seed := append([]byte{byte(len(prev)), byte(len(prev) >> 8)}, prev...)
 	rng := rand.New(rand.NewSource(1))
-	for range 2000 {
+	for i := 0; i < 2000; i++ {
 		seed = append(seed, 1+byte(rng.Intn(4)))
 	}
 	f.Add(seed)
@@ -124,8 +125,8 @@ func fuzzReuse(t *testing.T, data []byte, s, prevDec, newDec *Scratch) {
 		split = len(data) / 2
 	}
 	prev, in := data[:split], data[split:]
-	prev = prev[:min(len(prev), BlockSizeMax)]
-	in = in[:min(len(in), BlockSizeMax)]
+	prev = prev[:compat.Min(len(prev), BlockSizeMax)]
+	in = in[:compat.Min(len(in), BlockSizeMax)]
 	for _, four := range []bool{false, true} {
 		comp := Compress1X
 		if four {

@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/bits"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/le"
 	"github.com/klauspost/compress/internal/regmask"
 )
@@ -122,7 +123,7 @@ type ultraSnapshot struct {
 
 // WindowSize records size as a hint for sizing the tables of the next frame.
 func (e *ultraEncoder) WindowSize(size int64) int32 {
-	e.sizeHint = max(size, 0)
+	e.sizeHint = compat.Max(size, 0)
 	return e.fastBase.WindowSize(size)
 }
 
@@ -156,13 +157,13 @@ func (e *ultraEncoder) ResetPrefix(prefix []byte) {
 // That avoids clearing the tables for every frame.
 func (e *ultraEncoder) startFrame(end int64) {
 	if end+int64(len(e.hist)) > int64(e.bufferReset) {
-		clear(e.hashTable[:cap(e.hashTable)])
-		clear(e.bt[:cap(e.bt)])
-		clear(e.hashTable3[:cap(e.hashTable3)])
+		compat.Clear(e.hashTable[:cap(e.hashTable)])
+		compat.Clear(e.bt[:cap(e.bt)])
+		compat.Clear(e.hashTable3[:cap(e.hashTable3)])
 		e.snap.dict = nil
 		end = 0
 	}
-	e.cur = int32(max(end, 2))
+	e.cur = int32(compat.Max(end, 2))
 	e.lowLimit, e.nextToUpdate = e.cur, e.cur
 	e.st.llSum = 0
 	e.historyPending = len(e.hist) > 0
@@ -188,17 +189,17 @@ func (e *ultraEncoder) initFrame() {
 		if size >= 64 {
 			srcLog = uint8(bits.Len64(uint64(size - 1)))
 		}
-		wlog = min(wlog, srcLog)
+		wlog = compat.Min(wlog, srcLog)
 	}
 	// The reference splits blocks from a window of 128 KiB.
 	e.split = wlog >= 17
-	hashLog := min(r.hashLog, wlog+1)
-	chainLog := min(r.chainLog, wlog+1)
+	hashLog := compat.Min(r.hashLog, wlog+1)
+	chainLog := compat.Min(r.chainLog, wlog+1)
 	if e.lowMem {
-		hashLog = min(hashLog, 20)
-		chainLog = min(chainLog, 22)
+		hashLog = compat.Min(hashLog, 20)
+		chainLog = compat.Min(chainLog, 22)
 	}
-	hashLog3 := min(17, max(wlog, 10))
+	hashLog3 := compat.Min(17, compat.Max(wlog, 10))
 	e.hashTable = ultraTable(e.hashTable, 1<<hashLog)
 	e.bt = ultraTable(e.bt, 1<<chainLog)
 	e.hashTable3 = ultraTable(e.hashTable3, 1<<hashLog3)
@@ -206,7 +207,7 @@ func (e *ultraEncoder) initFrame() {
 	e.hash3Shift = 32 - hashLog3
 	e.btMask = 1<<(chainLog-1) - 1
 	e.nbCompares = 1 << r.searchLog
-	e.maxLoad = 1 << max(hashLog+3, chainLog+1)
+	e.maxLoad = 1 << compat.Max(hashLog+3, chainLog+1)
 	if e.ws == nil {
 		e.ws = new(ultraWork)
 	}
@@ -224,15 +225,15 @@ func ultraTable(t []uint32, n int) []uint32 {
 func (e *ultraEncoder) rebase() {
 	e.snap.dict = nil
 	if len(e.hist) == 0 {
-		clear(e.hashTable[:cap(e.hashTable)])
-		clear(e.bt[:cap(e.bt)])
-		clear(e.hashTable3[:cap(e.hashTable3)])
+		compat.Clear(e.hashTable[:cap(e.hashTable)])
+		compat.Clear(e.bt[:cap(e.bt)])
+		compat.Clear(e.hashTable3[:cap(e.hashTable3)])
 		e.cur, e.lowLimit, e.nextToUpdate = 2, 2, 2
 		return
 	}
 	// The last position a pending history load inserts is 8 bytes before
 	// its end. Keeping its window makes a dictionary load alike after a rebase.
-	keep := max(e.lowLimit, e.cur+int32(len(e.hist))-e.maxMatchOff-7)
+	keep := compat.Max(e.lowLimit, e.cur+int32(len(e.hist))-e.maxMatchOff-7)
 	sh := (keep - 2) &^ e.btMask
 	for _, t := range [...][]uint32{e.hashTable[:cap(e.hashTable)], e.bt[:cap(e.bt)], e.hashTable3[:cap(e.hashTable3)]} {
 		for i, v := range t {
@@ -245,7 +246,7 @@ func (e *ultraEncoder) rebase() {
 	}
 	// cur may go negative; positions below lowLimit are never used.
 	e.cur -= sh
-	e.nextToUpdate = max(e.nextToUpdate, keep) - sh
+	e.nextToUpdate = compat.Max(e.nextToUpdate, keep) - sh
 	e.lowLimit = keep - sh
 }
 
@@ -265,10 +266,10 @@ func (e *ultraEncoder) loadHistory() {
 	}
 	if d != nil {
 		// Only dictionary entries go into the snapshot.
-		clear(e.hashTable)
+		compat.Clear(e.hashTable)
 	}
 	// Earlier positions are outside the window of the last one inserted.
-	start := max(e.lowLimit, e.cur+max(n-min(e.maxLoad, e.maxMatchOff+7), 0))
+	start := compat.Max(e.lowLimit, e.cur+compat.Max(n-compat.Min(e.maxLoad, e.maxMatchOff+7), 0))
 	e.nextToUpdate = start
 	e.updateTree(e.cur+n-8, n)
 	if d == nil {
@@ -312,9 +313,9 @@ func (e *ultraEncoder) loadHistory() {
 	}
 	// Each slot holds the last node that used it.
 	// Slots of positions not inserted may hold entries from older frames.
-	s.btStart = max(start, e.cur+n-e.btMask-1) - e.cur
+	s.btStart = compat.Max(start, e.cur+n-e.btMask-1) - e.cur
 	s.bt = ultraTable(s.bt, 2*int(n-s.btStart))
-	for i := range int(n - s.btStart) {
+	for i := 0; i < int(n-s.btStart); i++ {
 		j := 2 * ((e.cur + s.btStart + int32(i)) & e.btMask)
 		s.bt[2*i], s.bt[2*i+1] = rel(e.bt[j]), rel(e.bt[j+1])
 	}
@@ -335,7 +336,7 @@ func (e *ultraEncoder) restoreDict() {
 	}
 	// The nodes take consecutive slots, wrapping around at most once.
 	j := 2 * ((e.cur + s.btStart) & e.btMask)
-	k := min(len(s.bt), len(e.bt)-int(j))
+	k := compat.Min(len(s.bt), len(e.bt)-int(j))
 	ultraRestore(e.bt[j:], s.bt[:k], base)
 	ultraRestore(e.bt, s.bt[k:], base)
 	e.nextToUpdate = e.cur + int32(len(e.hist)) - 8
@@ -383,10 +384,10 @@ func (e *ultraEncoder) Encode(blk *blockEnc, src []byte) {
 	}
 
 	start := e.cur + s
-	e.nextToUpdate = max(e.nextToUpdate, e.lowLimit)
+	e.nextToUpdate = compat.Max(e.nextToUpdate, e.lowLimit)
 	// Limit the catch-up after a long match.
 	if start > e.nextToUpdate+384 {
-		e.nextToUpdate = start - min(192, start-e.nextToUpdate-384)
+		e.nextToUpdate = start - compat.Min(192, start-e.nextToUpdate-384)
 	}
 
 	end := int32(len(e.hist))
@@ -439,8 +440,8 @@ type ultraFingerprint struct {
 }
 
 func (f *ultraFingerprint) record(src []byte) {
-	clear(f.events[:])
-	for i := range len(src) - 1 {
+	compat.Clear(f.events[:])
+	for i := 0; i < len(src)-1; i++ {
 		f.events[uint32(le.Load16(src, i))*0x9e3779b9>>22]++
 	}
 	f.n = uint32(len(src) - 1)
@@ -461,7 +462,7 @@ func (w *ultraWork) splitAt(src []byte) int {
 		var dev uint64
 		for i, v := range past.events {
 			a, b := uint64(v)*uint64(cur.n), uint64(cur.events[i])*uint64(past.n)
-			dev += max(a, b) - min(a, b)
+			dev += compat.Max(a, b) - compat.Min(a, b)
 		}
 		if dev >= uint64(past.n)*uint64(cur.n)*(14+penalty)/16 {
 			return pos
@@ -470,7 +471,7 @@ func (w *ultraWork) splitAt(src []byte) int {
 			past.events[i] += v
 		}
 		past.n += cur.n
-		penalty -= min(penalty, 1)
+		penalty -= compat.Min(penalty, 1)
 	}
 	return len(src)
 }
@@ -569,7 +570,7 @@ func (e *ultraEncoder) parse(blk *blockEnc, istart, iend int32, rep [3]uint32, s
 							opt[cur+1].rep = reps
 							opt[cur+1].litlen = 1
 							opt[cur+1].price = with1
-							lastPos = max(lastPos, cur+1)
+							lastPos = compat.Max(lastPos, cur+1)
 						}
 					}
 				}
@@ -689,8 +690,8 @@ func (e *ultraEncoder) getAllMatches(nextToUpdate3 *int32, ip, iend int32, rep *
 	}
 	src := e.hist
 	matches := &e.ws.matches
-	iLimit := min(iend, ip+maxMatchLength)
-	windowLow := max(e.lowLimit, curr-e.maxMatchOff+1)
+	iLimit := compat.Min(iend, ip+maxMatchLength)
+	windowLow := compat.Max(e.lowLimit, curr-e.maxMatchOff+1)
 	bestLength := int32(ultraMinMatch - 1)
 	mnum := 0
 
@@ -745,7 +746,7 @@ func (e *ultraEncoder) getAllMatches(nextToUpdate3 *int32, ip, iend int32, rep *
 	h := ultraHash4(load3232(src, ip), e.hashShift)
 	matchIndex := int32(hashTable[h])
 	hashTable[h] = uint32(curr)
-	btLow := max(curr-btMask, 0)
+	btLow := compat.Max(curr-btMask, 0)
 	i := 2 * (curr & btMask)
 	smallerP, largerP := &bt[i], &bt[i+1]
 	var dummy uint32
@@ -755,14 +756,14 @@ func (e *ultraEncoder) getAllMatches(nextToUpdate3 *int32, ip, iend int32, rep *
 		next := 2 * (matchIndex & btMask)
 		m := matchIndex - cur
 		// Bytes before min(cs, cl) are known to match.
-		ml := min(cs, cl)
+		ml := compat.Min(cs, cl)
 		if n, ok := ultraCount8(src, ip+ml, m+ml, iLimit); ok {
 			ml += n
 		} else {
 			ml += ultraCount(src, ip+ml, m+ml, iLimit)
 		}
 		if ml > bestLength {
-			matchEndIdx = max(matchEndIdx, matchIndex+ml)
+			matchEndIdx = compat.Max(matchEndIdx, matchIndex+ml)
 			bestLength = ml
 			matches[mnum] = ultraMatch{off: uint32(curr-matchIndex) + 3, length: ml}
 			mnum++
@@ -807,14 +808,14 @@ func (e *ultraEncoder) updateTree(target, iend int32) {
 	btMask := e.btMask
 	shift := e.hashShift
 	nbCompares := e.nbCompares
-	windowLow := max(e.lowLimit, target-e.maxMatchOff+1)
+	windowLow := compat.Max(e.lowLimit, target-e.maxMatchOff+1)
 	var dummy uint32
 	for idx := e.nextToUpdate; idx < target; {
 		ip := idx - cur
 		h := ultraHash4(load3232(src, ip), shift)
 		matchIndex := int32(hashTable[h])
 		hashTable[h] = uint32(idx)
-		btLow := max(idx-btMask, 0)
+		btLow := compat.Max(idx-btMask, 0)
 		i := 2 * (idx & btMask)
 		smallerP, largerP := &bt[i], &bt[i+1]
 		var cs, cl int32
@@ -823,7 +824,7 @@ func (e *ultraEncoder) updateTree(target, iend int32) {
 		for n := nbCompares; n > 0 && matchIndex >= windowLow; n-- {
 			next := 2 * (matchIndex & btMask)
 			m := matchIndex - cur
-			ml := min(cs, cl)
+			ml := compat.Min(cs, cl)
 			if n, ok := ultraCount8(src, ip+ml, m+ml, iend); ok {
 				ml += n
 			} else {
@@ -831,7 +832,7 @@ func (e *ultraEncoder) updateTree(target, iend int32) {
 			}
 			if ml > bestLength {
 				bestLength = ml
-				matchEndIdx = max(matchEndIdx, matchIndex+ml)
+				matchEndIdx = compat.Max(matchEndIdx, matchIndex+ml)
 			}
 			if ip+ml == iend {
 				break
@@ -859,7 +860,7 @@ func (e *ultraEncoder) updateTree(target, iend int32) {
 		*smallerP, *largerP = 0, 0
 		fwd := matchEndIdx - (idx + 8)
 		if bestLength > 384 {
-			fwd = max(fwd, min(192, bestLength-384))
+			fwd = compat.Max(fwd, compat.Min(192, bestLength-384))
 		}
 		idx += fwd
 	}
@@ -941,7 +942,7 @@ func ultraWeight(stat uint32) int32 {
 
 func (st *ultraStats) litPrice(b byte) int32 {
 	// Every literal costs at least one bit.
-	return st.litBase - min(st.litW[b], st.litBase-256)
+	return st.litBase - compat.Min(st.litW[b], st.litBase-256)
 }
 
 func (st *ultraStats) llPrice(l int32) int32 {
@@ -969,7 +970,7 @@ func (st *ultraStats) rescale(src []byte, d *dict) {
 		st.mlSum = ultraScale(st.mlFreq[:], 11)
 		st.ofSum = ultraScale(st.ofFreq[:], 11)
 	} else if !st.seed(d) {
-		clear(st.litFreq[:])
+		compat.Clear(st.litFreq[:])
 		for _, b := range src {
 			st.litFreq[b]++
 		}
@@ -1054,7 +1055,7 @@ func (st *ultraStats) update(lits []byte, offBase uint32, ml int32) {
 		st.litW[b] = ultraWeight(st.litFreq[b])
 	}
 	st.litSum += 2 * uint32(len(lits))
-	lc := min(llCode(uint32(len(lits))), maxLLCode)
+	lc := compat.Min(llCode(uint32(len(lits))), maxLLCode)
 	st.llFreq[lc]++
 	st.llSum++
 	st.llCost[lc] = int32(llBitsTable[lc])<<8 - ultraWeight(st.llFreq[lc])
@@ -1095,7 +1096,7 @@ func ultraScale(t []uint32, logTarget uint) uint32 {
 // verify replays the block's sequences against the history.
 func (e *ultraEncoder) verify(blk *blockEnc, s int32, rep [3]uint32) {
 	pos, lits := s, 0
-	lowest := max(e.lowLimit-e.cur, 0)
+	lowest := compat.Max(e.lowLimit-e.cur, 0)
 	for i, sq := range blk.sequences {
 		pos += int32(sq.litLen)
 		if !bytes.Equal(blk.literals[lits:lits+int(sq.litLen)], e.hist[pos-int32(sq.litLen):pos]) {

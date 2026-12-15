@@ -8,8 +8,9 @@ import (
 	"context"
 	"encoding/binary"
 	"io"
-	"slices"
 	"sync"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // frameDecodeHook, if set by a test, is called as each frame starts decoding.
@@ -32,7 +33,7 @@ func (d *Decoder) startFrameDecoder(ctx context.Context, r io.Reader, output cha
 			d.streamWg.Done()
 		}
 	}()
-	limit := min(o.frameConcurrentMax, o.maxDecodedSize)
+	limit := compat.Min(o.frameConcurrentMax, o.maxDecodedSize)
 	maxWindow := d.frame.o.maxWindowSize
 	// Decode with the stream's options; the cap limit is for DecodeAll calls.
 	o.limitToCap = false
@@ -228,7 +229,7 @@ func readParallelFrame(r io.Reader, buf []byte, limit, maxWindow uint64, dicts m
 	}
 	window := h.WindowSize
 	if h.SingleSegment {
-		window = max(size, MinWindowSize)
+		window = compat.Max(size, MinWindowSize)
 	}
 	if window > maxWindow || (h.HasFCS && size > limit) {
 		return buf, 0, false, nil
@@ -238,7 +239,7 @@ func readParallelFrame(r io.Reader, buf []byte, limit, maxWindow uint64, dicts m
 		return buf, 0, false, nil
 	}
 	start := len(buf)
-	buf = slices.Grow(buf, 3)[:start+3]
+	buf = compat.Grow(buf, 3)[:start+3]
 	if m, err := io.ReadFull(r, buf[start:]); err != nil {
 		return buf[:start+m], 0, false, err
 	}
@@ -261,7 +262,7 @@ func readParallelFrame(r io.Reader, buf []byte, limit, maxWindow uint64, dicts m
 		// Raw and RLE blocks give their size; a compressed block decodes to
 		// at most the window or the maximum block size.
 		if bt == blockTypeCompressed {
-			decoded += min(window, maxCompressedBlockSize)
+			decoded += compat.Min(window, maxCompressedBlockSize)
 		} else {
 			decoded += uint64(n)
 		}
@@ -280,7 +281,7 @@ func readParallelFrame(r io.Reader, buf []byte, limit, maxWindow uint64, dicts m
 			}
 		}
 		start := len(buf)
-		buf = slices.Grow(buf, n+next)[:start+n+next]
+		buf = compat.Grow(buf, n+next)[:start+n+next]
 		if m, err := io.ReadFull(r, buf[start:]); err != nil {
 			return buf[:start+m], 0, false, err
 		}

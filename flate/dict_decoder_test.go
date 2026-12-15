@@ -8,6 +8,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 func TestDictDecoder(t *testing.T) {
@@ -80,7 +82,7 @@ func TestDictDecoder(t *testing.T) {
 	}
 	var writeCopy = func(dist, length int) {
 		for length > 0 {
-			cnt := min(length, maxMatchLength)
+			cnt := compat.Min(length, maxMatchLength)
 			copyMatch(dd.hist, dd.wrPos, dist, cnt)
 			dd.wrPos += cnt
 			length -= cnt
@@ -175,7 +177,7 @@ func TestDictDecoderWildCopyBounds(t *testing.T) {
 						}
 					}
 					want := append([]byte(nil), ref...)
-					for range length {
+					for i := 0; i < length; i++ {
 						want = append(want, want[len(want)-dist])
 					}
 					if got := dd.readFlush(); !bytes.Equal(got, want) {
@@ -215,7 +217,7 @@ func TestDictDecoderWrappedLinearize(t *testing.T) {
 			} else {
 				dd.ensureStored() // 32 KiB
 			}
-			for i := range win {
+			for i := 0; i < win; i++ {
 				dd.hist[i] = byte(i*31 + 7)
 			}
 			dd.wrPos = tc.wrPos

@@ -18,6 +18,8 @@ import (
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 type countWriter struct{ n int64 }
@@ -502,7 +504,7 @@ func TestConcurrentBlocks_MultipleFlushes(t *testing.T) {
 
 	rng := mrand.New(mrand.NewSource(66))
 	var want bytes.Buffer
-	for flush := range 5 {
+	for flush := 0; flush < 5; flush++ {
 		chunk := make([]byte, 1<<17)
 		for i := range chunk {
 			chunk[i] = byte(rng.Intn(32))
@@ -585,7 +587,7 @@ func TestConcurrentBlocks_DataPatterns(t *testing.T) {
 
 	patterns := map[string]func([]byte){
 		"zeros": func(b []byte) {
-			clear(b)
+			compat.Clear(b)
 		},
 		"0xFF": func(b []byte) {
 			for i := range b {
@@ -718,7 +720,7 @@ func TestConcurrentBlocks_WindowSizes(t *testing.T) {
 		t.Run(fmt.Sprintf("w%dk", winSize/1024), func(t *testing.T) {
 			// Input must exceed jobSize to trigger multi-job.
 			jobSize := (&encoderOptions{windowSize: winSize}).jobSize()
-			inputSize := min(
+			inputSize := compat.Min(
 				// Cap at 8MB for test speed.
 				jobSize*2+1000, 8<<20)
 
@@ -1047,21 +1049,25 @@ func TestConcurrentBlocks_EncodeAllAlongside(t *testing.T) {
 	var streamBuf bytes.Buffer
 	var streamErr error
 	var wg sync.WaitGroup
-	wg.Go(func() {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
 		enc.Reset(&streamBuf)
 		_, streamErr = enc.Write(streamInput)
 		if streamErr != nil {
 			return
 		}
 		streamErr = enc.Close()
-	})
+	}()
 
 	// Concurrent EncodeAll calls.
 	var encAllWg sync.WaitGroup
-	for range 20 {
+	for i := 0; i < 20; i++ {
 		in := streamInput[rng.Intn(len(streamInput)/2):]
 		in = in[:rng.Intn(len(in)/4+1)]
-		encAllWg.Go(func() {
+		encAllWg.Add(1)
+		go func() {
+			defer encAllWg.Done()
 			dst := enc.EncodeAll(in, nil)
 			decoded, err := dec.DecodeAll(dst, nil)
 			if err != nil {
@@ -1071,7 +1077,7 @@ func TestConcurrentBlocks_EncodeAllAlongside(t *testing.T) {
 			if !bytes.Equal(decoded, in) {
 				t.Error("EncodeAll mismatch")
 			}
-		})
+		}()
 	}
 
 	encAllWg.Wait()
@@ -1294,7 +1300,7 @@ func TestConcurrentBlocks_Reset(t *testing.T) {
 	}
 
 	rng := mrand.New(mrand.NewSource(77))
-	for i := range 3 {
+	for i := 0; i < 3; i++ {
 		var buf bytes.Buffer
 		enc.Reset(&buf)
 
@@ -1633,7 +1639,7 @@ func TestConcurrentBlocks_ManySmallWrites(t *testing.T) {
 	rng := mrand.New(mrand.NewSource(33))
 	var want bytes.Buffer
 	chunk := make([]byte, 1024)
-	for range 8192 {
+	for i := 0; i < 8192; i++ {
 		for j := range chunk {
 			chunk[j] = byte(rng.Intn(32))
 		}
@@ -1695,7 +1701,7 @@ func TestConcurrentBlocks_Ring(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				for stream := range 3 {
+				for stream := 0; stream < 3; stream++ {
 					var buf bytes.Buffer
 					enc.Reset(&buf)
 					in := src
@@ -1715,19 +1721,19 @@ func TestConcurrentBlocks_Ring(t *testing.T) {
 							if n == 0 {
 								n = js.jobSize
 							}
-							n = min(len(rem), n)
+							n = compat.Min(len(rem), n)
 							if _, err := enc.ReadFrom(iotest.DataErrReader(bytes.NewReader(rem[:n]))); err != nil {
 								t.Fatal(err)
 							}
 							rem = rem[n:]
 						case r < 12:
-							n := min(len(rem), rng.Intn(1<<20))
+							n := compat.Min(len(rem), rng.Intn(1<<20))
 							if _, err := enc.ReadFrom(bytes.NewReader(rem[:n])); err != nil {
 								t.Fatal(err)
 							}
 							rem = rem[n:]
 						default:
-							n := min(len(rem), 1+rng.Intn(64<<10))
+							n := compat.Min(len(rem), 1+rng.Intn(64<<10))
 							if _, err := enc.Write(rem[:n]); err != nil {
 								t.Fatal(err)
 							}

@@ -480,7 +480,7 @@ func TestWriterCopySameFileTwice(t *testing.T) {
 	// or a second Copy of the same File is rejected as a duplicate.
 	buf2 := new(bytes.Buffer)
 	dst := NewWriter(buf2)
-	for range 2 {
+	for i := 0; i < 2; i++ {
 		if err := dst.Copy(src.File[0]); err != nil {
 			t.Fatal(err)
 		}
@@ -669,7 +669,7 @@ func BenchmarkCompressedZipGarbage(b *testing.B) {
 	runOnce := func(buf *bytes.Buffer) {
 		buf.Reset()
 		zw := NewWriter(buf)
-		for range 3 {
+		for i := 0; i < 3; i++ {
 			w, _ := zw.CreateHeader(&FileHeader{
 				Name:   "foo",
 				Method: Deflate,
@@ -715,7 +715,8 @@ func TestWriterAddFS(t *testing.T) {
 		// Notably missing here is the "subfolder" directory. This makes sure even
 		// if we don't have a subfolder directory listed.
 	}
-	err := w.AddFS(writeTestsToFS(tests))
+	fsys := writeTestsToFS(tests)
+	err := w.AddFS(fsys)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -723,8 +724,12 @@ func TestWriterAddFS(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Add subfolder into fsys to match what we'll read from the zip.
-	tests = append(tests[:2:2], WriteTest{Name: "subfolder", Mode: 0o555 | os.ModeDir}, tests[2])
+	// MapFS synthesizes the directory with different permissions across Go versions.
+	subfolder, err := fs.Stat(fsys, "subfolder")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests = append(tests[:2:2], WriteTest{Name: "subfolder", Mode: subfolder.Mode()}, tests[2])
 
 	// read it back
 	r, err := NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))

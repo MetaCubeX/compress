@@ -2,6 +2,8 @@
 
 //go:build !noasm && gc
 
+#include "go_asm.h"
+
 // func decompress4x_main_loop_amd64(ctx *decompress4xContext)
 // Requires: BMI, CMOV
 TEXT ·decompress4x_main_loop_amd64(SB), $40-8
@@ -79,7 +81,9 @@ outer_loop:
 	IMUL3Q  $0x05, R13, R13
 	ADDQ    BX, R13
 	MOVQ    R13, 32(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// stream 0, symbol 0
@@ -414,7 +418,9 @@ outer_loop:
 	IMUL3Q  $0x07, R13, R13
 	ADDQ    BX, R13
 	MOVQ    R13, 32(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// stream 0, symbol 0
@@ -821,7 +827,9 @@ outer_loop:
 	IMUL3Q  $0x0e, R13, R13
 	ADDQ    BX, R13
 	MOVQ    R13, 32(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// stream 0, symbol 0
@@ -1480,7 +1488,9 @@ outer_loop:
 	IMUL3Q  $0x05, R13, R13
 	ADDQ    BX, R13
 	MOVQ    R13, 32(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// stream 0, symbol 0
@@ -1775,7 +1785,9 @@ outer_loop:
 	IMUL3Q  $0x07, R13, R13
 	ADDQ    BX, R13
 	MOVQ    R13, 32(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// stream 0, symbol 0
@@ -2126,7 +2138,9 @@ outer_loop:
 	IMUL3Q  $0x0e, R13, R13
 	ADDQ    BX, R13
 	MOVQ    R13, 32(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// stream 0, symbol 0
@@ -2632,7 +2646,9 @@ outer_loop:
 	JZ      done
 	IMUL3Q  $0x05, CX, R12
 	ADDQ    SI, R12
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// symbol 0
@@ -2751,7 +2767,9 @@ outer_loop:
 	JZ      done
 	IMUL3Q  $0x07, CX, R12
 	ADDQ    SI, R12
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// symbol 0
@@ -2890,7 +2908,9 @@ outer_loop:
 	JZ      done
 	IMUL3Q  $0x0e, CX, R12
 	ADDQ    SI, R12
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// symbol 0
@@ -3099,7 +3119,9 @@ outer_loop:
 	JZ      done
 	IMUL3Q  $0x05, R11, R11
 	ADDQ    BX, R11
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// symbol 0
@@ -3207,7 +3229,9 @@ outer_loop:
 	JZ      done
 	IMUL3Q  $0x07, R11, R11
 	ADDQ    BX, R11
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// symbol 0
@@ -3331,7 +3355,9 @@ outer_loop:
 	JZ      done
 	IMUL3Q  $0x0e, R11, R11
 	ADDQ    BX, R11
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 inner_loop:
 	// symbol 0

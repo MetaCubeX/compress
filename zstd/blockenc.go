@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"math"
 	"math/bits"
-	"slices"
 
 	"github.com/klauspost/compress/huff0"
+	"github.com/klauspost/compress/internal/compat"
 )
 
 type blockEnc struct {
@@ -43,6 +43,16 @@ type blockEnc struct {
 	// testCuts, if not nil, are the sequences that tests cut a split block
 	// before, in place of the estimates.
 	testCuts []int
+}
+
+func maxCount(hist []uint32) uint32 {
+	var highest uint32
+	for _, count := range hist {
+		if count > highest {
+			highest = count
+		}
+	}
+	return highest
 }
 
 // blockPart is a part of a block that is written as a block of its own.
@@ -516,7 +526,7 @@ func fuzzFseEncoder(data []byte) int {
 		// All 0
 		return 0
 	}
-	cnt := int(slices.Max(hist[:maxSym]))
+	cnt := int(maxCount(hist[:maxSym]))
 	if cnt == len(data) {
 		// RLE
 		return 0
@@ -816,11 +826,11 @@ func (b *blockEnc) encodeBlock(org []byte, raw, rawAllLits bool) error {
 	for seq >= 0 {
 		n := (len(buf) - w.pos - 16) / seqMaxBytes
 		if n <= 0 {
-			buf = slices.Grow(buf[:w.pos], (seq+1)*seqMaxBytes+16)
+			buf = compat.Grow(buf[:w.pos], (seq+1)*seqMaxBytes+16)
 			buf = buf[:cap(buf)]
 			continue
 		}
-		stop := max(seq-n, -1)
+		stop := compat.Max(seq-n, -1)
 		if seqEncAsmEnabled && !debugSequences {
 			w, ofState, mlState, llState = encodeSeqsChunk(seqs, seq, stop, buf, w, ofTT, mlTT, llTT, ofTab, mlTab, llTab, ofState, mlState, llState)
 		} else {
@@ -946,7 +956,7 @@ func (b *blockEnc) chooseComp(nSeq int, hdr []byte, cur, prev, preDef *fseEncode
 	if prevSize != math.MaxUint32 {
 		prevSize += uint32(prev.actualTableLog)
 	}
-	if min(predefSize, prevSize) <= minNewSize(hist, nSeq) || forcePreDef {
+	if compat.Min(predefSize, prevSize) <= minNewSize(hist, nSeq) || forcePreDef {
 		if predefSize <= prevSize || forcePreDef {
 			if debugEncoder {
 				println("Using predefined", predefSize>>3, "without a new table")
@@ -1065,9 +1075,9 @@ func (b *blockEnc) genCodes() {
 		panic(fmt.Errorf("llMax > maxLiteralLengthSymbol (%d)", llMax))
 	}
 
-	b.coders.mlEnc.HistogramFinished(mlMax, int(slices.Max(mlH[:mlMax+1])))
-	b.coders.ofEnc.HistogramFinished(ofMax, int(slices.Max(ofH[:ofMax+1])))
-	b.coders.llEnc.HistogramFinished(llMax, int(slices.Max(llH[:llMax+1])))
+	b.coders.mlEnc.HistogramFinished(mlMax, int(maxCount(mlH[:mlMax+1])))
+	b.coders.ofEnc.HistogramFinished(ofMax, int(maxCount(ofH[:ofMax+1])))
+	b.coders.llEnc.HistogramFinished(llMax, int(maxCount(llH[:llMax+1])))
 }
 
 // The post block splitter (ZSTD_deriveBlockSplits) halves the sequences of a
@@ -1279,21 +1289,21 @@ func (b *blockEnc) estLits(lits []byte, raw bool) int {
 func (b *blockEnc) estSeqs(seqs []seq) int {
 	sp := b.split
 	llH, ofH, mlH := sp.ll.Histogram(), sp.of.Histogram(), sp.ml.Histogram()
-	clear(llH[:])
-	clear(ofH[:])
-	clear(mlH[:])
+	compat.Clear(llH[:])
+	compat.Clear(ofH[:])
+	compat.Clear(mlH[:])
 	var llMax, ofMax, mlMax uint8
 	var bits uint32
 	for _, s := range seqs {
 		llH[s.llCode]++
 		ofH[s.ofCode]++
 		mlH[s.mlCode]++
-		llMax, ofMax, mlMax = max(llMax, s.llCode), max(ofMax, s.ofCode), max(mlMax, s.mlCode)
+		llMax, ofMax, mlMax = compat.Max(llMax, s.llCode), compat.Max(ofMax, s.ofCode), compat.Max(mlMax, s.mlCode)
 		bits += uint32(llBitsTable[s.llCode]) + uint32(mlBitsTable[s.mlCode]) + uint32(s.ofCode)
 	}
-	sp.ll.HistogramFinished(llMax, int(slices.Max(llH[:llMax+1])))
-	sp.of.HistogramFinished(ofMax, int(slices.Max(ofH[:ofMax+1])))
-	sp.ml.HistogramFinished(mlMax, int(slices.Max(mlH[:mlMax+1])))
+	sp.ll.HistogramFinished(llMax, int(maxCount(llH[:llMax+1])))
+	sp.of.HistogramFinished(ofMax, int(maxCount(ofH[:ofMax+1])))
+	sp.ml.HistogramFinished(mlMax, int(maxCount(mlH[:mlMax+1])))
 	n := len(seqs)
 	_, _, ll, err1 := b.chooseComp(n, sp.hdr, &sp.ll, b.coders.llPrev, &fsePredefEnc[tableLiteralLengths], seqs[0].llCode, 9)
 	_, _, of, err2 := b.chooseComp(n, sp.hdr, &sp.of, b.coders.ofPrev, &fsePredefEnc[tableOffsets], seqs[0].ofCode, 8)

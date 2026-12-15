@@ -16,11 +16,14 @@ const (
 // Create opens name for output. Exclusive creation fails if any directory
 // entry, including a dangling symbolic link, already exists at name.
 func Create(name string, mode fs.FileMode, exclusive bool) (*os.File, error) {
-	flag := os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+	return openForWrite(name, mode, exclusive, os.O_TRUNC)
+}
+
+func openForWrite(name string, mode fs.FileMode, exclusive bool, flags int) (*os.File, error) {
 	if exclusive {
-		flag |= os.O_EXCL
+		return createExclusive(name, mode.Perm())
 	}
-	return os.OpenFile(name, flag, mode.Perm())
+	return os.OpenFile(name, os.O_CREATE|os.O_WRONLY|flags, mode.Perm())
 }
 
 // CreateStdinOutput opens name like Create, but fails if name is the regular
@@ -176,11 +179,7 @@ func FinishOutput(f outputHandle, tmp, dst string, mode fs.FileMode, err error) 
 // OpenOutputFile opens name without truncation, reports whether it aliases
 // inputInfo, and truncates a distinct regular output only after that check.
 func OpenOutputFile(inputInfo fs.FileInfo, name string, mode fs.FileMode, exclusive bool) (*os.File, bool, error) {
-	flags := os.O_CREATE | os.O_WRONLY
-	if exclusive {
-		flags |= os.O_EXCL
-	}
-	output, err := os.OpenFile(name, flags, mode.Perm())
+	output, err := openForWrite(name, mode, exclusive, 0)
 	if err != nil {
 		return nil, false, err
 	}

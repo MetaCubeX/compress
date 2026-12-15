@@ -2,6 +2,8 @@
 
 //go:build !noasm && gc
 
+#include "go_asm.h"
+
 // func encodeSeqs_amd64(ctx *seqEncCtx)
 TEXT ·encodeSeqs_amd64(SB), $48-8
 	MOVQ    ctx+0(FP), CX
@@ -29,7 +31,9 @@ TEXT ·encodeSeqs_amd64(SB), $48-8
 	MOVQ    CX, 40(SP)
 	TESTQ   DX, DX
 	JLE     encodeSeqs_amd64_done
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 encodeSeqs_amd64_loop:
 	// Update OF, ML, LL FSE states and load extra-bit counts
@@ -249,7 +253,9 @@ TEXT ·encodeSeqs_bmi2(SB), $48-8
 	MOVQ    R10, 40(SP)
 	TESTQ   CX, CX
 	JLE     encodeSeqs_bmi2_done
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 encodeSeqs_bmi2_loop:
 	// Update OF, ML, LL FSE states and load extra-bit counts

@@ -5,6 +5,8 @@ package zstd
 import (
 	"fmt"
 	"io"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // This file holds the parts of the assembly sequence decoder that are identical
@@ -98,7 +100,7 @@ const errorOverread = 6
 // canary-checks one case of the extended copies writing past cap(s.out).
 func (s *sequenceDecs) useSafeDecodeSync() bool {
 	// A block never produces more than maxBlockSize bytes.
-	maxBlockSize := min(s.windowSize, maxCompressedBlockSize)
+	maxBlockSize := compat.Min(s.windowSize, maxCompressedBlockSize)
 	outCap := s.syncOutCap()
 	if s.maxSyncLen == 0 && outCap-len(s.out) < maxBlockSize+compressedBlockOverAlloc {
 		return true
@@ -106,7 +108,7 @@ func (s *sequenceDecs) useSafeDecodeSync() bool {
 	// The block, not the rest of the frame, must fit with the slack: a
 	// buffer sized exactly to the frame needs the safe copies only for the
 	// final block(s).
-	if s.maxSyncLen > 0 && outCap-len(s.out)-compressedBlockOverAlloc < min(int(s.maxSyncLen), maxBlockSize) {
+	if s.maxSyncLen > 0 && outCap-len(s.out)-compressedBlockOverAlloc < compat.Min(int(s.maxSyncLen), maxBlockSize) {
 		return true
 	}
 	if cap(s.literals) < len(s.literals)+compressedBlockOverAlloc {
@@ -117,7 +119,7 @@ func (s *sequenceDecs) useSafeDecodeSync() bool {
 
 // decode sequences from the stream with the provided history.
 func (s *sequenceDecs) decodeSyncSimple(hist []byte) (bool, error) {
-	maxBlockSize := min(s.windowSize, maxCompressedBlockSize)
+	maxBlockSize := compat.Min(s.windowSize, maxCompressedBlockSize)
 	windowSize := s.windowSize
 	if len(s.dict) > 0 {
 		if !s.canUseDictAsHist(hist, maxBlockSize) {
@@ -235,7 +237,7 @@ func (s *sequenceDecs) decodeSyncSimple(hist []byte) (bool, error) {
 func (s *sequenceDecs) decode(seqs []seqVals) error {
 	br := s.br
 
-	maxBlockSize := min(s.windowSize, maxCompressedBlockSize)
+	maxBlockSize := compat.Min(s.windowSize, maxCompressedBlockSize)
 
 	ctx := decodeAsmContext{
 		llTable:   s.litLengths.fse.dt[:maxTablesize],

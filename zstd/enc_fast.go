@@ -6,6 +6,8 @@ package zstd
 
 import (
 	"fmt"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 const (
@@ -145,7 +147,7 @@ encodeLoop:
 				// and have to do special offset treatment.
 				startLimit := nextEmit + 1
 
-				sMin := max(s-e.maxMatchOff, 0)
+				sMin := compat.Max(s-e.maxMatchOff, 0)
 				for repIndex > sMin && start > startLimit && src[repIndex-1] == src[start-1] && seq.matchLen < maxMatchLength-zstdMinMatch {
 					repIndex--
 					start--
@@ -222,7 +224,7 @@ encodeLoop:
 		l := e.matchlen(s+4, t+4, src) + 4
 
 		// Extend backwards
-		tMin := max(s-e.maxMatchOff, 0)
+		tMin := compat.Max(s-e.maxMatchOff, 0)
 		for t > tMin && s > nextEmit && src[t-1] == src[s-1] && l < maxMatchLength {
 			s--
 			t--
@@ -383,7 +385,7 @@ encodeLoop:
 				// and have to do special offset treatment.
 				startLimit := nextEmit + 1
 
-				sMin := max(s-e.maxMatchOff, 0)
+				sMin := compat.Max(s-e.maxMatchOff, 0)
 				for repIndex > sMin && start > startLimit && src[repIndex-1] == src[start-1] {
 					repIndex--
 					start--
@@ -462,7 +464,7 @@ encodeLoop:
 		l := e.matchlen(s+4, t+4, src) + 4
 
 		// Extend backwards
-		tMin := max(s-e.maxMatchOff, 0)
+		tMin := compat.Max(s-e.maxMatchOff, 0)
 		for t > tMin && s > nextEmit && src[t-1] == src[s-1] {
 			s--
 			t--
@@ -646,7 +648,7 @@ encodeLoop:
 				// and have to do special offset treatment.
 				startLimit := nextEmit + 1
 
-				sMin := max(s-e.maxMatchOff, 0)
+				sMin := compat.Max(s-e.maxMatchOff, 0)
 				for repIndex > sMin && start > startLimit && src[repIndex-1] == src[start-1] && seq.matchLen < maxMatchLength-zstdMinMatch {
 					repIndex--
 					start--
@@ -723,7 +725,7 @@ encodeLoop:
 		l := e.matchlen(s+4, t+4, src) + 4
 
 		// Extend backwards
-		tMin := max(s-e.maxMatchOff, 0)
+		tMin := compat.Max(s-e.maxMatchOff, 0)
 		for t > tMin && s > nextEmit && src[t-1] == src[s-1] && l < maxMatchLength {
 			s--
 			t--
@@ -825,7 +827,7 @@ func initFastDictTable(dictTable []tableEntry, maxMatchOff int32, d *dict) []tab
 	if len(dictTable) != tableSize {
 		dictTable = make([]tableEntry, tableSize)
 	} else {
-		clear(dictTable)
+		compat.Clear(dictTable)
 	}
 	end := maxMatchOff + int32(len(d.content)) - 8
 	for i := maxMatchOff; i < end; i += 2 {

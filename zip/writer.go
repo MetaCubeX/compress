@@ -14,6 +14,8 @@ import (
 	"io/fs"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 var (
@@ -107,7 +109,7 @@ func (w *Writer) Close() error {
 		readerVersion := h.ReaderVersion
 		if h.CompressedSize64 >= uint32max || h.UncompressedSize64 >= uint32max || h.offset >= uint32max {
 			usedZip64 = true
-			readerVersion = max(readerVersion, zipVersion45)
+			readerVersion = compat.Max(readerVersion, zipVersion45)
 			var size uint16
 			var buf [28]byte // 2x uint16 + up to 3x uint64
 			eb := writeBuf(buf[:])
@@ -140,14 +142,14 @@ func (w *Writer) Close() error {
 		b.uint16(h.ModifiedTime)
 		b.uint16(h.ModifiedDate)
 		b.uint32(h.CRC32)
-		b.uint32(uint32(min(h.CompressedSize64, uint32max)))
-		b.uint32(uint32(min(h.UncompressedSize64, uint32max)))
+		b.uint32(uint32(compat.Min(h.CompressedSize64, uint32max)))
+		b.uint32(uint32(compat.Min(h.UncompressedSize64, uint32max)))
 		b.uint16(uint16(len(h.Name)))
 		b.uint16(uint16(len(h.Extra)))
 		b.uint16(uint16(len(h.Comment)))
 		b = b[4:] // skip disk number start and internal file attr (2x uint16)
 		b.uint32(h.ExternalAttrs)
-		b.uint32(uint32(min(h.offset, uint32max)))
+		b.uint32(uint32(compat.Min(h.offset, uint32max)))
 		if _, err := w.cw.Write(buf[:]); err != nil {
 			return err
 		}
@@ -206,12 +208,12 @@ func (w *Writer) Close() error {
 	var buf [directoryEndLen]byte
 	b := writeBuf(buf[:])
 	b.uint32(uint32(directoryEndSignature))
-	b = b[4:]                                 // skip over disk number and first disk number (2x uint16)
-	b.uint16(uint16(min(uint16max, records))) // number of entries this disk
-	b.uint16(uint16(min(uint16max, records))) // number of entries total
-	b.uint32(uint32(min(uint32max, size)))    // size of directory
-	b.uint32(uint32(min(uint32max, offset)))  // start of directory
-	b.uint16(uint16(len(w.comment)))          // byte size of EOCD comment
+	b = b[4:]                                        // skip over disk number and first disk number (2x uint16)
+	b.uint16(uint16(compat.Min(uint16max, records))) // number of entries this disk
+	b.uint16(uint16(compat.Min(uint16max, records))) // number of entries total
+	b.uint32(uint32(compat.Min(uint32max, size)))    // size of directory
+	b.uint32(uint32(compat.Min(uint32max, offset)))  // start of directory
+	b.uint16(uint16(len(w.comment)))                 // byte size of EOCD comment
 	if _, err := w.cw.Write(buf[:]); err != nil {
 		return err
 	}
@@ -432,7 +434,7 @@ func writeHeader(w io.Writer, h *header) error {
 	readerVersion := h.ReaderVersion
 	noDataDescriptor := h.raw && !h.hasDataDescriptor()
 	if noDataDescriptor && (h.CompressedSize64 > uint32max || h.UncompressedSize64 > uint32max) {
-		readerVersion = max(readerVersion, zipVersion45)
+		readerVersion = compat.Max(readerVersion, zipVersion45)
 		zip64ExtraInfo = make([]byte, 20) // 2x uint16 + 2x uint64
 		b := writeBuf(zip64ExtraInfo)
 		b.uint16(zip64ExtraID)
@@ -498,8 +500,8 @@ func (w *Writer) CreateRaw(fh *FileHeader) (io.Writer, error) {
 		return nil, err
 	}
 
-	fh.CompressedSize = uint32(min(fh.CompressedSize64, uint32max))
-	fh.UncompressedSize = uint32(min(fh.UncompressedSize64, uint32max))
+	fh.CompressedSize = uint32(compat.Min(fh.CompressedSize64, uint32max))
+	fh.UncompressedSize = uint32(compat.Min(fh.UncompressedSize64, uint32max))
 
 	h := &header{
 		FileHeader: fh,

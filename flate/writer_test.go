@@ -19,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/silesiatest"
 )
 
@@ -496,10 +497,11 @@ func TestWriter_Reset(t *testing.T) {
 		fmt.Fprintf(buf, "asdasfasf%d%dfghfgujyut%dyutyu\n", i, i, i)
 	}
 	in := buf.Bytes()
-	for l := range 10 {
+	for l := 0; l < 10; l++ {
 		if testing.Short() && l > 1 {
 			continue
 		}
+		l := l
 		t.Run(fmt.Sprintf("level-%d", l), func(t *testing.T) {
 			t.Parallel()
 			offset := 1
@@ -525,7 +527,7 @@ func TestWriter_Reset(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				for range 50 {
+				for i := 0; i < 50; i++ {
 					// skip ahead again... This should wrap around...
 					w.d.fast.Reset()
 				}
@@ -535,7 +537,7 @@ func TestWriter_Reset(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				for range (math.MaxUint32 - bufferReset) / maxMatchOffset {
+				for i := 0; i < (math.MaxUint32-bufferReset)/maxMatchOffset; i++ {
 					// skip ahead to where we are close to wrap around...
 					w.d.fast.Reset()
 				}
@@ -727,7 +729,7 @@ func TestSilesiaRoundTrip(t *testing.T) {
 			in := in
 			if level == UltraCompression {
 				// Level 10 is slow; a prefix covers it.
-				in = in[:min(len(in), 16<<20)]
+				in = in[:compat.Min(len(in), 16<<20)]
 			}
 			var buf bytes.Buffer
 			w, err := NewWriter(&buf, level)
@@ -772,7 +774,7 @@ func (f *fastGen) getFastGen() *fastGen { return f }
 // See https://go.dev/issue/81542.
 func TestDeflateFastFlush_Reset(t *testing.T) {
 	buf := new(bytes.Buffer)
-	for i := range 40000 {
+	for i := 0; i < 40000; i++ {
 		fmt.Fprintf(buf, "asdfasdfasdf%d\n", i)
 	}
 	in := buf.Bytes()[:420000]
@@ -785,7 +787,7 @@ func TestDeflateFastFlush_Reset(t *testing.T) {
 			if i%64 == 63 {
 				n = 300
 			}
-			n = min(n, len(data))
+			n = compat.Min(n, len(data))
 			if _, err := w.Write(data[:n]); err != nil {
 				t.Fatal(err)
 			}
@@ -821,7 +823,7 @@ func TestDeflateFastFlush_Reset(t *testing.T) {
 			}
 			// Skip ahead so that appending the blocks below wraps the history
 			// buffer past bufferReset.
-			for range (bufferReset - 250000) / maxMatchOffset {
+			for i := 0; i < (bufferReset-250000)/maxMatchOffset; i++ {
 				w.d.fast.Reset()
 			}
 			var got bytes.Buffer

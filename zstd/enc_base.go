@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/bits"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/zstd/internal/xxhash"
 )
 
@@ -41,7 +42,7 @@ func (e *fastBase) AppendCRC(dst []byte) []byte {
 // or a window size small enough to contain the input size, if > 0.
 func (e *fastBase) WindowSize(size int64) int32 {
 	if size > 0 && size < int64(e.maxMatchOff) {
-		b := max(
+		b := compat.Max(
 			// Keep minimum window.
 			int32(1)<<uint(bits.Len(uint(size))), 1024)
 		return b
@@ -248,7 +249,7 @@ func (e *fastBase) resetBase(d *dict, singleBlock bool) {
 func copyTableCached[T tableEntry | prevEntry](dst, src []T) {
 	const chunk = 512 / 8
 	for i := 0; i < len(dst); i += chunk {
-		end := min(i+chunk, len(dst))
+		end := compat.Min(i+chunk, len(dst))
 		copy(dst[i:end], src[i:end])
 	}
 }

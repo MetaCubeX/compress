@@ -327,7 +327,7 @@ func runS2DProcess(t *testing.T, dir string, stdin io.Reader, args ...string) ([
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(t.Context(), executable, args...)
+	command := exec.Command(executable, args...)
 	command.Dir = dir
 	command.Env = append(os.Environ(), s2dTestProcess+"=1")
 	command.Stdin = stdin

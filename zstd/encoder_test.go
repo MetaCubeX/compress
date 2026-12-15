@@ -14,18 +14,18 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/iotest"
-	"testing/synctest"
 	"time"
 
 	"github.com/klauspost/compress/huff0"
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/cpuinfo"
 	"github.com/klauspost/compress/internal/silesiatest"
+	"github.com/klauspost/compress/internal/testutil"
 	"github.com/klauspost/compress/zip"
 	"github.com/klauspost/compress/zstd/internal/xxhash"
 )
@@ -162,7 +162,7 @@ func TestEncoder_EncodeAllConcurrent(t *testing.T) {
 			defer e.Close()
 			n := n
 			if opts.level == SpeedUltraCompression {
-				n = min(n, 8)
+				n = compat.Min(n, 8)
 			}
 			var wg sync.WaitGroup
 			wg.Add(n)
@@ -221,7 +221,7 @@ func TestEncoder_EncodeAllEncodeXML(t *testing.T) {
 			}
 			in := in
 			if level == SpeedUltraCompression {
-				in = in[:min(len(in), 512<<10)]
+				in = in[:compat.Min(len(in), 512<<10)]
 			}
 			e, err := NewWriter(nil, WithEncoderLevel(level))
 			if err != nil {
@@ -304,7 +304,7 @@ func appendRandom(dst []byte, rng *rand.Rand, n int) []byte {
 // appendPeriodic appends n bytes that repeat the previous period bytes,
 // with about one random change per period.
 func appendPeriodic(dst []byte, rng *rand.Rand, n, period int) []byte {
-	for range n {
+	for i := 0; i < n; i++ {
 		c := dst[len(dst)-period]
 		if rng.Intn(period) == 0 {
 			c = byte(rng.Intn(256))
@@ -328,7 +328,7 @@ func TestEncoderInPlace(t *testing.T) {
 	src := appendRandom(nil, rng, 4<<10)
 	for len(src) < n {
 		// Short and long distances, some past the 256 KiB window.
-		dist := 1 + rng.Intn(min(len(src), 64<<10<<rng.Intn(5)))
+		dist := 1 + rng.Intn(compat.Min(len(src), 64<<10<<rng.Intn(5)))
 		src = appendPeriodic(src, rng, rng.Intn(4<<10), dist)
 		src = appendRandom(src, rng, rng.Intn(1<<10))
 	}
@@ -343,7 +343,7 @@ func TestEncoderInPlace(t *testing.T) {
 				enc.Reset(nil, false)
 				enc.inPlace(src[:0])
 				for i := 0; i < len(src); i += block {
-					b := src[i:min(i+block, len(src))]
+					b := src[i:compat.Min(i+block, len(src))]
 					var out [2][]byte
 					for j, e := range [2]encoder{ref, enc} {
 						blk := e.Block()
@@ -413,7 +413,7 @@ func TestEncoderPrefixRestart(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	src := appendRandom(nil, rng, 4<<10)
 	for len(src) < prefix+job+block {
-		src = appendPeriodic(src, rng, rng.Intn(4<<10), 1+rng.Intn(min(len(src), window)))
+		src = appendPeriodic(src, rng, rng.Intn(4<<10), 1+rng.Intn(compat.Min(len(src), window)))
 		src = appendRandom(src, rng, rng.Intn(1<<10))
 	}
 	for _, level := range []EncoderLevel{SpeedFastest, SpeedDefault, SpeedBetterCompression, SpeedBestCompression} {
@@ -431,7 +431,7 @@ func TestEncoderPrefixRestart(t *testing.T) {
 				blk := enc.Block()
 				for i := 0; i < len(blocks); i += block {
 					blk.pushOffsets()
-					enc.Encode(blk, blocks[i:min(i+block, len(blocks))])
+					enc.Encode(blk, blocks[i:compat.Min(i+block, len(blocks))])
 					blk.reset(nil)
 				}
 			}
@@ -459,13 +459,13 @@ func TestEncoderUltraBlockReps(t *testing.T) {
 	// Each random block ends in a short match too costly to code, so the
 	// block is written raw. The next block repeats its offset after one literal.
 	var in []byte
-	for range 2 {
+	for i := 0; i < 2; i++ {
 		in = appendRandom(in, rng, block-20)
-		for range 8 {
+		for i := 0; i < 8; i++ {
 			in = append(in, in[len(in)-1000])
 		}
 		in = appendRandom(in, rng, 13)
-		for range 200 {
+		for i := 0; i < 200; i++ {
 			in = append(in, in[len(in)-1000])
 		}
 		in = appendRandom(in, rng, block-201)
@@ -534,7 +534,7 @@ func TestEncoderUltraBlockReps(t *testing.T) {
 		// unused, so the next stream's second job gets one whichever worker
 		// takes an encoder first.
 		e := newEnc(t, WithEncoderConcurrency(2), WithConcurrentBlocks(true), WithZeroFrames(true))
-		for range 2 {
+		for i := 0; i < 2; i++ {
 			check(t, stream(t, e, nil), nil)
 			if e.state.jobs.jobSeq != 1 {
 				t.Fatal("no job for the empty stream")
@@ -556,7 +556,7 @@ func TestEncoderUltraBlockReps(t *testing.T) {
 func forEachEncoder(e *Encoder, f func(encoder) encoder) {
 	e.init.Do(e.initialize)
 	encs := make([]encoder, 0, e.encoders.Len())
-	for range e.encoders.Len() {
+	for remaining := e.encoders.Len(); remaining > 0; remaining-- {
 		enc, _ := e.encoders.Get()
 		encs = append(encs, enc)
 	}
@@ -583,7 +583,7 @@ func TestEncoderUltraRebase(t *testing.T) {
 	// Random runs and copies of earlier data from up to a window back.
 	in := make([]byte, 0, 1<<20)
 	for len(in) < cap(in) {
-		n := min(16+rng.Intn(2048), cap(in)-len(in))
+		n := compat.Min(16+rng.Intn(2048), cap(in)-len(in))
 		if len(in) < window || rng.Intn(4) == 0 {
 			in = appendRandom(in, rng, n)
 			continue
@@ -636,7 +636,7 @@ func TestEncoderUltraRebase(t *testing.T) {
 	sizes := []int{1 << 10, 100 << 10, 700 << 10, 7, window, window + 1, 300 << 10}
 	split := func(b []byte, f func(i int, b []byte)) {
 		for i := 0; len(b) > 0; i++ {
-			n := min(sizes[i%len(sizes)], len(b))
+			n := compat.Min(sizes[i%len(sizes)], len(b))
 			f(i, b[:n])
 			b = b[n:]
 		}
@@ -1188,7 +1188,7 @@ func huffTunedLits(t *testing.T, n int, optimalDepth bool) []byte {
 		}
 		return true
 	}
-	for range 1000 {
+	for k := 0; k < 1000; k++ {
 		diff := 64
 		out, _, err := huff0.Compress4X(b, &huff0.Scratch{OptimalDepth: optimalDepth})
 		if err == nil {
@@ -1197,12 +1197,12 @@ func huffTunedLits(t *testing.T, n int, optimalDepth bool) []byte {
 		if diff == 0 {
 			return b
 		}
-		for range 4 * max(diff, -diff) {
+		for remaining := 4 * compat.Max(diff, -diff); remaining > 0; remaining-- {
 			i := rng.Intn(n)
 			for (b[i] < 2) == (diff > 0) {
 				i = (i + 1) % n
 			}
-			lo, hi := max(i-2, 0), min(i, n-3)
+			lo, hi := compat.Max(i-2, 0), compat.Min(i, n-3)
 			for j := lo; j <= hi; j++ {
 				seen[key(j)] = false
 			}
@@ -1225,7 +1225,7 @@ func huffTunedLits(t *testing.T, n int, optimalDepth bool) []byte {
 func TestEncoderKeepLiteralTable(t *testing.T) {
 	rng := rand.New(rand.NewSource(3))
 	in := make([]byte, 0, 3<<10)
-	for range 1 << 10 {
+	for i := 0; i < 1<<10; i++ {
 		in = append(in, 'a'+byte(rng.Intn(16)))
 	}
 	// No 3 bytes repeat in the second block, so it is all literals.
@@ -1243,7 +1243,7 @@ func TestEncoderKeepLiteralTable(t *testing.T) {
 			in = append(in, c)
 		}
 	}
-	for range 1 << 10 {
+	for i := 0; i < 1<<10; i++ {
 		in = append(in, 'a'+byte(rng.Intn(16)))
 	}
 	// Best and ultra differ in OptimalDepth.
@@ -1263,11 +1263,11 @@ func TestEncoderKeepLiteralTable(t *testing.T) {
 		}
 		block = append(block, c)
 	}
-	for range 7 {
+	for i := 0; i < 7; i++ {
 		block = append(block, block[len(block)-500])
 	}
 	block = appendRandom(block, rng, 1<<10-len(block))
-	for range 1 << 10 {
+	for i := 0; i < 1<<10; i++ {
 		block = append(block, block[rng.Intn(1<<10)])
 	}
 	dec, err := NewReader(nil)
@@ -1289,7 +1289,7 @@ func TestEncoderKeepLiteralTable(t *testing.T) {
 			for _, conc := range []int{0, 1, 2} {
 				t.Run(fmt.Sprint(tc.name, "-", level, "-", conc), func(t *testing.T) {
 					var buf bytes.Buffer
-					enc, err := NewWriter(&buf, WithEncoderLevel(level), WithWindowSize(1<<10), WithEncoderConcurrency(max(conc, 1)))
+					enc, err := NewWriter(&buf, WithEncoderLevel(level), WithWindowSize(1<<10), WithEncoderConcurrency(compat.Max(conc, 1)))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -1308,7 +1308,7 @@ func TestEncoderKeepLiteralTable(t *testing.T) {
 					if !bytes.Equal(got, tc.in) {
 						t.Fatal("decoded does not match")
 					}
-					if lt := literalTypes(t, out); len(lt) < len(tc.want) || !slices.Equal(lt[:len(tc.want)], tc.want) {
+					if lt := literalTypes(t, out); len(lt) < len(tc.want) || !compat.Equal(lt[:len(tc.want)], tc.want) {
 						t.Fatalf("literal types %v, want %v first", lt, tc.want)
 					}
 				})
@@ -1391,7 +1391,7 @@ func (b *splitTestBlock) add(t *testing.T, lits []byte, off uint32, n int, offBa
 	}
 	b.rep = ultraNewRep(b.rep, offBase, ll0)
 	b.addLits(lits)
-	for range n {
+	for i := 0; i < n; i++ {
 		b.src = append(b.src, b.src[len(b.src)-int(off)])
 	}
 	b.seqs = append(b.seqs, seq{litLen: uint32(len(lits)), matchLen: uint32(n - zstdMinMatch), offset: offBase})
@@ -1439,7 +1439,7 @@ func TestEncoderSplitParts(t *testing.T) {
 	}
 	b := splitTestBlock{rep: [3]uint32{1, 4, 8}}
 	b.add(t, text(400), 100, 20, 103)
-	for i := range 40 {
+	for i := 0; i < 40; i++ {
 		b.add(t, text(20), 100, 8+i%5, 1)
 	}
 	b.cut()
@@ -1450,7 +1450,7 @@ func TestEncoderSplitParts(t *testing.T) {
 	// as these repeat codes.
 	b.add(t, text(10), 1, 6, 3)
 	b.add(t, nil, 1234, 6, 1)
-	for range 40 {
+	for i := 0; i < 40; i++ {
 		b.add(t, text(20), 1234, 8, 1)
 	}
 	b.cut()
@@ -1460,7 +1460,7 @@ func TestEncoderSplitParts(t *testing.T) {
 	// The decoder does not have offset 1.
 	b.add(t, text(10), 1, 5, 1)
 	b.add(t, text(20), 1234, 8, 2)
-	for range 40 {
+	for i := 0; i < 40; i++ {
 		b.add(t, text(20), 1234, 8, 1)
 	}
 	b.addLits(text(30))
@@ -1509,7 +1509,7 @@ func TestEncoderSplitBound(t *testing.T) {
 	tables := func(t *testing.T, rep [3]uint32, from byte, ml int) *splitTestBlock {
 		b := &splitTestBlock{rep: rep}
 		b.add(t, text(200, from), 50, ml, 53)
-		for i := range 60 {
+		for i := 0; i < 60; i++ {
 			b.add(t, text(5, from), 50, ml+i%3, 1)
 		}
 		return b
@@ -1537,7 +1537,7 @@ func TestEncoderSplitBound(t *testing.T) {
 			b := tables(t, blk.startReps, 'Q', 4)
 			// Raw parts, 3 bytes larger each. As one block, their sequences
 			// fit the tables of the first part, and their literals no table.
-			for i := range 400 {
+			for i := 0; i < 400; i++ {
 				b.cut()
 				b.add(t, appendRandom(nil, rng, 20), 50, 4+i%3, 1)
 				if tc.rewrite && i%10 == 0 {
@@ -1556,7 +1556,7 @@ func TestEncoderSplitBound(t *testing.T) {
 			}
 			comp = append(comp, out...)
 			comp = append(comp, c.encode(t, &blk, false, true)...)
-			src := slices.Concat(a.src, b.src, c.src)
+			src := concatBytes(a.src, b.src, c.src)
 			comp = append(frameHeader{ContentSize: uint64(len(src)), WindowSize: 1 << 20}.appendTo(nil), comp...)
 			dec, err := NewReader(nil)
 			if err != nil {
@@ -2130,7 +2130,7 @@ func TestSilesiaRoundTrip(t *testing.T) {
 		t.Run(level.String(), func(t *testing.T) {
 			in := in
 			if level == SpeedUltraCompression {
-				in = in[:min(len(in), 32<<20)]
+				in = in[:compat.Min(len(in), 32<<20)]
 			}
 			var buf bytes.Buffer
 			w, err := NewWriter(&buf, WithEncoderLevel(level))
@@ -2751,7 +2751,7 @@ func BenchmarkRandomEncoderDefault(b *testing.B) {
 func TestHashHelpersMatchHashLen(t *testing.T) {
 	inputs := []uint64{0, 1, 0xff, 0xffffffffff, 1 << 40, 1<<64 - 1, 0x0123456789abcdef}
 	rng := rand.New(rand.NewSource(1))
-	for range 1000 {
+	for i := 0; i < 1000; i++ {
 		inputs = append(inputs, rng.Uint64())
 	}
 	primeL, primeS := hashPrimes8and5()
@@ -2836,7 +2836,7 @@ func TestSynctestEncoderOutlivesBubble(t *testing.T) {
 	in := synctestInput()
 	var enc *Encoder
 	var compIn []byte
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		var err error
 		enc, err = NewWriter(nil, WithEncoderConcurrency(2))
 		if err != nil {
@@ -3093,11 +3093,15 @@ func checkSeqEncCanary(t *testing.T, seqs []seq, seqIdx, stop int, w0 bitState, 
 	bufLen := w0.pos + (seqIdx-stop)*seqMaxBytes + 16
 	backing := bytes.Repeat([]byte{canary}, bufLen+pad)
 	checkSeqEncBuf(t, seqs, seqIdx, stop, backing[:bufLen], w0, fix)
-	if i := slices.IndexFunc(backing[:w0.pos], func(b byte) bool { return b != canary }); i >= 0 {
-		t.Fatalf("pre-canary corrupted at %d (w0.pos=%d): 0x%02x", i, w0.pos, backing[i])
+	for i, v := range backing[:w0.pos] {
+		if v != canary {
+			t.Fatalf("pre-canary corrupted at %d (w0.pos=%d): 0x%02x", i, w0.pos, backing[i])
+		}
 	}
-	if i := slices.IndexFunc(backing[bufLen:], func(b byte) bool { return b != canary }); i >= 0 {
-		t.Fatalf("post-canary corrupted at +%d past bufLen=%d: 0x%02x", i, bufLen, backing[bufLen+i])
+	for i, v := range backing[bufLen:] {
+		if v != canary {
+			t.Fatalf("post-canary corrupted at +%d past bufLen=%d: 0x%02x", i, bufLen, backing[bufLen+i])
+		}
 	}
 }
 
@@ -3105,7 +3109,7 @@ func TestSeqEncAsm(t *testing.T) {
 	predef := makePredefSeqEnc()
 
 	t.Run("layout", func(t *testing.T) {
-		seqT, stT := reflect.TypeFor[seq](), reflect.TypeFor[symbolTransform]()
+		seqT, stT := reflect.TypeOf(seq{}), reflect.TypeOf(symbolTransform{})
 		for _, tc := range []struct {
 			typ          reflect.Type
 			name         string
@@ -3153,7 +3157,7 @@ func TestSeqEncAsm(t *testing.T) {
 		llTT, llTab := mkRLE(18, llBitsTable[:])
 		rng := rand.New(rand.NewSource(99))
 		runSeqEncVariants(t, func(t *testing.T) {
-			for mask := range 8 {
+			for mask := 0; mask < 8; mask++ {
 				fix := predef
 				if mask&1 != 0 {
 					fix.ofTT, fix.ofTab, fix.ofState = ofTT, ofTab, 0

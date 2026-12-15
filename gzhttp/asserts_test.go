@@ -6,8 +6,9 @@ package gzhttp
 
 import (
 	"reflect"
-	"slices"
 	"testing"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 func assertEqual(t testing.TB, want, got any) {
@@ -64,5 +65,5 @@ func isNil(object any) bool {
 
 // containsKind checks if a specified kind in the slice of kinds.
 func containsKind(kinds []reflect.Kind, kind reflect.Kind) bool {
-	return slices.Contains(kinds, kind)
+	return compat.Contains(kinds, kind)
 }

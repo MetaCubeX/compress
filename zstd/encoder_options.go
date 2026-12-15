@@ -7,6 +7,8 @@ import (
 	"math/bits"
 	"runtime"
 	"strings"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // EOption is an option for creating a encoder.
@@ -388,7 +390,7 @@ func (o *encoderOptions) jobSize() int {
 	}
 	// Clamp before multiplying: windowSize*4 overflows a 32-bit int for
 	// windows of 512 MiB.
-	return max(min(o.windowSize, maxJobSize/windows)*windows, 512<<10)
+	return compat.Max(compat.Min(o.windowSize, maxJobSize/windows)*windows, 512<<10)
 }
 
 // overlapSize returns the overlap prefix size for parallel jobs.
@@ -398,7 +400,7 @@ func (o *encoderOptions) overlapSize() int {
 		// Like the reference's btultra2.
 		s = o.windowSize
 	}
-	return min(s, o.jobSize()/2)
+	return compat.Min(s, o.jobSize()/2)
 }
 
 // WithEncoderDict allows to register a dictionary that will be used for the encode.

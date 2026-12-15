@@ -422,7 +422,7 @@ func TestWriterEmptyIndex(t *testing.T) {
 							}
 							var dst bytes.Buffer
 							w := NewWriter(&dst, options...)
-							for range 2 {
+							for i := 0; i < 2; i++ {
 								var index []byte
 								var err error
 								if closeIndex {

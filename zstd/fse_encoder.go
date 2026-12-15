@@ -9,7 +9,8 @@ import (
 	"fmt"
 	"math"
 	"math/bits"
-	"slices"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 const (
@@ -161,7 +162,7 @@ func (s *fseEncoder) buildCTable() error {
 			if v > largeLimit {
 				s.zeroBits = true
 			}
-			for range v {
+			for i := int16(0); i < v; i++ {
 				tableSymbol[position] = symbol
 				position = (position + step) & tableMask
 				for position > highThreshold {
@@ -687,7 +688,8 @@ func minNewSize(hist []uint32, total int) uint32 {
 	// one in remaining. A zero count is followed by 2 bits per 3 more zeros, plus 2.
 	hdr := uint32(4)
 	nnz, zeros := uint32(0), uint32(0)
-	for i, c := range slices.Backward(hist) {
+	for i := len(hist) - 1; i >= 0; i-- {
+		c := hist[i]
 		if c == 0 {
 			zeros++
 			continue
@@ -708,7 +710,7 @@ func minNewSize(hist []uint32, total int) uint32 {
 	// The first count is written with tableLog bits.
 	hdr += minEncTablelog
 	// log2Fix8 is up to 0.09 bits low, which can raise each cost by as much.
-	sum -= min(sum, uint32(total)*24)
+	sum -= compat.Min(sum, uint32(total)*24)
 	return sum>>8 + (hdr+7)&^7 + minEncTablelog
 }
 

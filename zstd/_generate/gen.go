@@ -1,6 +1,7 @@
 package main
 
 //go:generate go run gen.go -out ../seqdec.s -arch amd64,arm64 -arm64-promote-stack-slots -arm64-pair-vector-moves -pkg=zstd
+//go:generate go run ../../internal/_generate/pcalign.go ../seqdec_amd64.s
 
 import (
 	"fmt"

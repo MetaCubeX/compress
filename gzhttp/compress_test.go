@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"os"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +26,7 @@ import (
 	"github.com/klauspost/compress/flate"
 	"github.com/klauspost/compress/gzhttp/writer"
 	"github.com/klauspost/compress/gzip"
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -978,7 +978,7 @@ func TestCloseErrorReleasesResponseWriter(t *testing.T) {
 	var freed atomic.Bool
 	func() {
 		w := &noFlushWriter{header: http.Header{}, err: errors.New("write failed")}
-		runtime.AddCleanup(w, func(freed *atomic.Bool) { freed.Store(true) }, &freed)
+		runtime.SetFinalizer(w, func(*noFlushWriter) { freed.Store(true) })
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.Header.Set(acceptEncoding, "gzip")
 		handler.ServeHTTP(w, r)
@@ -1270,7 +1270,7 @@ func TestFlush(t *testing.T) {
 				for len(tb) > 0 {
 					// Write 100 bytes per run
 					// Detection should not be affected (we send 100 bytes)
-					toWrite := min(100, len(tb))
+					toWrite := compat.Min(100, len(tb))
 					_, err := w.Write(tb[:toWrite])
 					if err != nil {
 						t.Fatal(err)
@@ -1357,7 +1357,7 @@ func TestRandomJitter(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed := false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1388,7 +1388,7 @@ func TestRandomJitter(t *testing.T) {
 		}
 	}))
 
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1414,7 +1414,7 @@ func TestRandomJitter(t *testing.T) {
 		w.Write(payload[:512])
 	}))
 	changed = false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1446,7 +1446,7 @@ func TestRandomJitter(t *testing.T) {
 	}))
 
 	changed = false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1471,7 +1471,7 @@ func TestRandomJitter(t *testing.T) {
 
 	// Mutate *after* the flush.
 	// Should no longer affect length.
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1501,7 +1501,7 @@ func TestRandomJitter(t *testing.T) {
 	}
 	handler = wrapper(writePayload)
 	changed = false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1599,7 +1599,7 @@ func TestRandomJitterBufferWriteSizeIndependent(t *testing.T) {
 			// Mutating within jitterBuffer should change padding (usually).
 			payload3 := bytes.Clone(payload)
 			changed := false
-			for i := range jitterBuf {
+			for i := 0; i < jitterBuf; i++ {
 				payload3[i]++
 				mutIn := serve(func(w http.ResponseWriter) {
 					w.Write(payload3)
@@ -1663,7 +1663,7 @@ func TestRandomJitterParanoid(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed := false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1694,7 +1694,7 @@ func TestRandomJitterParanoid(t *testing.T) {
 		}
 	}))
 
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1720,7 +1720,7 @@ func TestRandomJitterParanoid(t *testing.T) {
 		w.Write(payload[:512])
 	}))
 	changed = false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1752,7 +1752,7 @@ func TestRandomJitterParanoid(t *testing.T) {
 	}))
 
 	changed = false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1777,7 +1777,7 @@ func TestRandomJitterParanoid(t *testing.T) {
 
 	// Mutate *after* the flush.
 	// Should no longer affect length.
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -1807,7 +1807,7 @@ func TestRandomJitterParanoid(t *testing.T) {
 	}
 	handler = wrapper(writePayload)
 	changed = false
-	for i := range 10 {
+	for i := 0; i < 10; i++ {
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		result = w.Result()
@@ -2944,7 +2944,7 @@ func TestBrotliFlush(t *testing.T) {
 	handler.ServeHTTP(res, req)
 
 	assertEqual(t, "br", res.Header().Get("Content-Encoding"))
-	assertEqual(t, append(slices.Clone(testBody), testBody...), testBrotliDecode(t, res.Body.Bytes()))
+	assertEqual(t, append(bytes.Clone(testBody), testBody...), testBrotliDecode(t, res.Body.Bytes()))
 	assertEqual(t, int32(0), testBrotliWriters.Load())
 }
 
@@ -3104,6 +3104,7 @@ func TestContentTypeDetectWithJitter(t *testing.T) {
 			},
 		},
 	} {
+		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -3246,7 +3247,7 @@ func TestRequestContentEncodingOrder(t *testing.T) {
 
 			// A decoded body has no known length; one passed through keeps its own.
 			wantLen, wantCL := int64(len(body)), strconv.Itoa(len(body))
-			if !slices.Equal(tc.wantCE, tc.sent) {
+			if !compat.Equal(tc.wantCE, tc.sent) {
 				wantLen, wantCL = -1, ""
 			}
 			assertEqual(t, wantLen, gotLen)
@@ -3255,12 +3256,12 @@ func TestRequestContentEncodingOrder(t *testing.T) {
 			// Undo what the handler was told is still applied, outermost first.
 			var left []string
 			for _, line := range gotCE {
-				for coding := range strings.SplitSeq(line, ",") {
+				for _, coding := range strings.Split(line, ",") {
 					left = append(left, strings.TrimSpace(coding))
 				}
 			}
-			for _, l := range slices.Backward(left) {
-				gotBody = decode(t, l, gotBody)
+			for i := len(left) - 1; i >= 0; i-- {
+				gotBody = decode(t, left[i], gotBody)
 			}
 			assertEqual(t, testBody, gotBody)
 		})
@@ -3290,7 +3291,7 @@ func TestRequestZstd(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Run twice so the second request may get a pooled decoder.
-			for range 2 {
+			for i := 0; i < 2; i++ {
 				var got []byte
 				var readErr error
 				handler := wrapper(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3358,7 +3359,7 @@ func TestAcceptRequestEncodings(t *testing.T) {
 				if readErr != nil {
 					t.Fatal(readErr)
 				}
-				if slices.Contains(tc.decoded, coding) {
+				if compat.Contains(tc.decoded, coding) {
 					assertEqual(t, "", gotCE)
 					assertEqual(t, testBody, got)
 				} else {

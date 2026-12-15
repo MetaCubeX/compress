@@ -96,7 +96,7 @@ func zDecompressDict(dst, dict, data []byte) ([]byte, error) {
 // of each slice is 1024 + the index of the slice.
 func generateSimilarByteSlices(seed int64, count int) [][]byte {
 	chks := make([][]byte, count)
-	for i := range count {
+	for i := 0; i < count; i++ {
 		chks[i] = generateRandomByteSlice(seed, 1024+i)
 		if false {
 			// Generate a small diff.
@@ -185,7 +185,7 @@ func TestBuildDictDeterministic(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					for range 2 {
+					for i := 0; i < 2; i++ {
 						got, err := b.build(set.samples, o)
 						if err != nil {
 							t.Fatal(err)

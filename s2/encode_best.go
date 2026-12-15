@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"math"
 	"math/bits"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // encodeBlockBest encodes a non-empty src to a guaranteed-large-enough dst. It
@@ -42,7 +44,7 @@ func encodeBlockBest(dst, src []byte, dict *Dict) (d int) {
 	if len(src) < minNonLiteralBlockSize {
 		return 0
 	}
-	sLimitDict := min(len(src)-inputMargin, MaxDictSrcOffset-inputMargin)
+	sLimitDict := compat.Min(len(src)-inputMargin, MaxDictSrcOffset-inputMargin)
 
 	tbl := getBestTables()
 	lTable := &tbl.lTable

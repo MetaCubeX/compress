@@ -38,9 +38,6 @@ type waiter[T any] struct {
 	ctx   bool // a GetContext
 }
 
-// afterFunc is context.AfterFunc, replaced in tests.
-var afterFunc = context.AfterFunc
-
 // NewBounded returns an empty pool with room for capacity items.
 func NewBounded[T any](capacity int) *Bounded[T] {
 	p := &Bounded[T]{free: make([]T, 0, capacity)}

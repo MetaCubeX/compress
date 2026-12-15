@@ -2,6 +2,8 @@
 
 //go:build !noasm && gc
 
+#include "go_asm.h"
+
 // func sequenceDecs_decode_amd64(s *sequenceDecs, br *bitReader, ctx *decodeAsmContext) int
 // Requires: CMOV
 TEXT ·sequenceDecs_decode_amd64(SB), $40-32
@@ -29,7 +31,9 @@ TEXT ·sequenceDecs_decode_amd64(SB), $40-32
 	MOVQ    144(AX), R11
 	MOVQ    152(AX), R12
 	MOVQ    160(AX), R13
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decode_amd64_main_loop:
 	MOVQ (SP), R14
@@ -350,7 +354,9 @@ TEXT ·sequenceDecs_decode_56_amd64(SB), $40-32
 	MOVQ    144(AX), R11
 	MOVQ    152(AX), R12
 	MOVQ    160(AX), R13
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decode_56_amd64_main_loop:
 	MOVQ (SP), R14
@@ -642,7 +648,9 @@ TEXT ·sequenceDecs_decode_bmi2(SB), $40-32
 	MOVQ    144(CX), R10
 	MOVQ    152(CX), R11
 	MOVQ    160(CX), R12
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decode_bmi2_main_loop:
 	MOVQ (SP), R13
@@ -945,7 +953,9 @@ TEXT ·sequenceDecs_decode_56_bmi2(SB), $40-32
 	MOVQ    144(CX), R10
 	MOVQ    152(CX), R11
 	MOVQ    160(CX), R12
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decode_56_bmi2_main_loop:
 	MOVQ (SP), R13
@@ -1427,7 +1437,9 @@ prefetch_in_out_7:
 	MOVQ       176(AX), R11
 	ADDQ       R11, R12
 	MOVQ       R12, 8(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN    $0x40
+#endif
 
 prefetch_skip_7:
 main_loop:
@@ -1948,7 +1960,9 @@ prefetch_in_out_7:
 	MOVQ       176(AX), R11
 	ADDQ       R11, R12
 	MOVQ       R12, 8(SP)
+#ifdef const_hasPCALIGN
 	PCALIGN    $0x40
+#endif
 
 prefetch_skip_7:
 main_loop:
@@ -2364,7 +2378,9 @@ TEXT ·sequenceDecs_decodeSync_amd64(SB), $96-32
 
 	// outBase += outPosition
 	ADDQ    R12, R10
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decodeSync_amd64_main_loop:
 	MOVQ (SP), R13
@@ -2932,7 +2948,9 @@ TEXT ·sequenceDecs_decodeSync_56_amd64(SB), $96-32
 
 	// outBase += outPosition
 	ADDQ    R12, R10
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decodeSync_56_amd64_main_loop:
 	MOVQ (SP), R13
@@ -3471,7 +3489,9 @@ TEXT ·sequenceDecs_decodeSync_bmi2(SB), $96-32
 
 	// outBase += outPosition
 	ADDQ    R11, R9
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decodeSync_bmi2_main_loop:
 	MOVQ (SP), R12
@@ -4021,7 +4041,9 @@ TEXT ·sequenceDecs_decodeSync_56_bmi2(SB), $96-32
 
 	// outBase += outPosition
 	ADDQ    R11, R9
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decodeSync_56_bmi2_main_loop:
 	MOVQ (SP), R12
@@ -4542,7 +4564,9 @@ TEXT ·sequenceDecs_decodeSync_safe_amd64(SB), $96-32
 
 	// outBase += outPosition
 	ADDQ    R12, R10
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decodeSync_safe_amd64_main_loop:
 	MOVQ (SP), R13
@@ -5195,7 +5219,9 @@ TEXT ·sequenceDecs_decodeSync_safe_bmi2(SB), $96-32
 
 	// outBase += outPosition
 	ADDQ    R11, R9
+#ifdef const_hasPCALIGN
 	PCALIGN $0x40
+#endif
 
 sequenceDecs_decodeSync_safe_bmi2_main_loop:
 	MOVQ (SP), R12

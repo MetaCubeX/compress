@@ -16,12 +16,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/godebug"
 )
 
@@ -804,7 +804,7 @@ func (f *fileListEntry) ModTime() time.Time {
 func (f *fileListEntry) Info() (fs.FileInfo, error) { return f, nil }
 
 func (f *fileListEntry) String() string {
-	return fs.FormatDirEntry(f)
+	return "d " + f.Name() + "/"
 }
 
 // toValidName coerces name to be a valid name for fs.FS.Open.
@@ -879,7 +879,7 @@ func (r *Reader) initFileList() {
 				files[name] = idx
 			}
 		}
-		r.fileList = slices.Grow(r.fileList, len(dirs))
+		r.fileList = compat.Grow(r.fileList, len(dirs))
 		for dir := range dirs {
 			if _, ok := knownDirs[dir]; !ok {
 				if idx, ok := files[dir]; ok {
@@ -895,8 +895,8 @@ func (r *Reader) initFileList() {
 			}
 		}
 
-		slices.SortFunc(r.fileList, func(a, b fileListEntry) int {
-			return fileEntryCompare(a.name, b.name)
+		sort.Slice(r.fileList, func(i, j int) bool {
+			return fileEntryCompare(r.fileList[i].name, r.fileList[j].name) < 0
 		})
 	})
 }

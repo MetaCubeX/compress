@@ -9,6 +9,8 @@ import (
 	"bytes"
 	"fmt"
 	"math/bits"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 // hash4 returns the hash of the lowest 4 bytes of u to fit in a hash table with h bits.
@@ -97,7 +99,7 @@ func encodeBlockBetterGo(dst, src []byte) (d int) {
 		nextS := 0
 		for {
 			// Next src position to check
-			nextS = s + min((s-nextEmit)>>7+1, maxSkip)
+			nextS = s + compat.Min((s-nextEmit)>>7+1, maxSkip)
 			if nextS > sLimit {
 				goto emitRemainder
 			}
@@ -358,7 +360,7 @@ func encodeBlockBetterSnappyGo(dst, src []byte) (d int) {
 		nextS := 0
 		for {
 			// Next src position to check
-			nextS = min(s+(s-nextEmit)>>7+1, s+maxSkip)
+			nextS = compat.Min(s+(s-nextEmit)>>7+1, s+maxSkip)
 
 			if nextS > sLimit {
 				goto emitRemainder
@@ -778,7 +780,7 @@ func encodeBlockBetterSnappyGo64K(dst, src []byte) (d int) {
 		nextS := 0
 		for {
 			// Next src position to check
-			nextS = min(s+(s-nextEmit)>>6+1, s+maxSkip)
+			nextS = compat.Min(s+(s-nextEmit)>>6+1, s+maxSkip)
 
 			if nextS > sLimit {
 				goto emitRemainder
@@ -924,7 +926,7 @@ func encodeBlockBetterDict(dst, src []byte, dict *Dict) (d int) {
 		debug = false
 	)
 
-	sLimit := min(len(src)-inputMargin, MaxDictSrcOffset-maxAhead)
+	sLimit := compat.Min(len(src)-inputMargin, MaxDictSrcOffset-maxAhead)
 	if len(src) < minNonLiteralBlockSize {
 		return 0
 	}

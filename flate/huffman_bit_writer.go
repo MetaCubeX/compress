@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/le"
 )
 
@@ -324,7 +325,7 @@ func (w *huffmanBitWriter) generateCodegen(numLiterals int, numOffsets int, litE
 			w.codegenFreq[size]++
 			count--
 			for count >= 3 {
-				n := min(6, count)
+				n := compat.Min(6, count)
 				codegen[outIndex] = 16
 				outIndex++
 				codegen[outIndex] = uint8(n - 3)
@@ -334,7 +335,7 @@ func (w *huffmanBitWriter) generateCodegen(numLiterals int, numOffsets int, litE
 			}
 		} else {
 			for count >= 11 {
-				n := min(138, count)
+				n := compat.Min(138, count)
 				codegen[outIndex] = 18
 				outIndex++
 				codegen[outIndex] = uint8(n - 11)
@@ -487,7 +488,7 @@ func (w *huffmanBitWriter) writeDynamicHeader(numLiterals int, numOffsets int, n
 	w.writeBits(int32(numOffsets-1), 5)
 	w.writeBits(int32(numCodegens-4), 4)
 
-	for i := range numCodegens {
+	for i := 0; i < numCodegens; i++ {
 		value := uint(w.codegenEncoding.codes[codegenOrder[i]].len())
 		w.writeBits(int32(value), 3)
 	}
@@ -661,7 +662,7 @@ func (w *huffmanBitWriter) writeBlockUltra(tokens *tokens, eof bool, input []byt
 	}
 
 	switch {
-	case storedSize <= min(fixedSize, dynSize):
+	case storedSize <= compat.Min(fixedSize, dynSize):
 		for len(input) > maxStoreBlockSize {
 			w.writeStoredHeader(maxStoreBlockSize, false)
 			w.writeBytes(input[:maxStoreBlockSize])

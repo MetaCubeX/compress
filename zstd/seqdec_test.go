@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/cpuinfo"
 	"github.com/klauspost/compress/internal/silesiatest"
 	"github.com/klauspost/compress/zip"
@@ -109,7 +110,7 @@ func TestSequenceDecsAdjustOffset(t *testing.T) {
 	for i := range tc {
 		// given
 		var sd sequenceDecs
-		for j := range 3 {
+		for j := 0; j < 3; j++ {
 			sd.prevOffset[j] = tc[i].prevOffset[j]
 		}
 
@@ -123,7 +124,7 @@ func TestSequenceDecsAdjustOffset(t *testing.T) {
 			t.Errorf("testcase #%d: wrong function result", i)
 		}
 
-		for j := range 3 {
+		for j := 0; j < 3; j++ {
 			if sd.prevOffset[j] != tc[i].res.prevOffset[j] {
 				t.Logf("result:   %v", sd.prevOffset)
 				t.Logf("expected: %v", tc[i].res.prevOffset)
@@ -559,7 +560,7 @@ func TestExecuteShortSequences(t *testing.T) {
 		base := len(ref)
 		var seqs []seqVals
 		var lits []byte
-		for i := range 3000 {
+		for i := 0; i < 3000; i++ {
 			ll, ml := rng.Intn(21), 3+rng.Intn(18)
 			last := i == 2999
 			if last {
@@ -569,7 +570,7 @@ func TestExecuteShortSequences(t *testing.T) {
 			lits = append(lits, l...)
 			ref = append(ref, l...)
 			inHist := len(ref) - len(tt.dict)
-			mo := min(16+rng.Intn(25), max(inHist, 1))
+			mo := compat.Min(16+rng.Intn(25), compat.Max(inHist, 1))
 			switch rng.Intn(8) {
 			case 0:
 				// Overlaps the 16-byte copy unless done bytewise.
@@ -581,12 +582,12 @@ func TestExecuteShortSequences(t *testing.T) {
 			case 2:
 				mo = 1 + rng.Intn(len(ref))
 			}
-			mo = min(mo, len(ref))
+			mo = compat.Min(mo, len(ref))
 			if last {
 				// Ends the output at a fixed distance from the capacity.
 				ml, mo = 10, 20
 			}
-			for range ml {
+			for i := 0; i < ml; i++ {
 				ref = append(ref, ref[len(ref)-mo])
 			}
 			seqs = append(seqs, seqVals{ll: ll, ml: ml, mo: mo})
@@ -594,7 +595,7 @@ func TestExecuteShortSequences(t *testing.T) {
 		want := ref[base:]
 
 		for _, litExtra := range []int{0, 16} {
-			for extra := range 33 {
+			for extra := 0; extra < 33; extra++ {
 				t.Run(fmt.Sprintf("%s/litextra=%d/extra=%d", tt.name, litExtra, extra), func(t *testing.T) {
 					s := sequenceDecs{
 						dict:       tt.dict,
@@ -988,7 +989,7 @@ func TestDecoderShortSequenceCopies(t *testing.T) {
 	for _, tc := range tests {
 		var words [][]byte
 		for _, n := range tc.wordLens {
-			for range 8 {
+			for i := 0; i < 8; i++ {
 				words = append(words, randomBytes(n))
 			}
 		}
@@ -1000,7 +1001,7 @@ func TestDecoderShortSequenceCopies(t *testing.T) {
 			if tc.maxOffset == 0 {
 				input = append(input, words[rng.Intn(len(words))]...)
 			} else if mo := 1 + rng.Intn(tc.maxOffset); mo <= len(input) {
-				for range 3 + rng.Intn(18) {
+				for remaining := 3 + rng.Intn(18); remaining > 0; remaining-- {
 					input = append(input, input[len(input)-mo])
 				}
 			}
@@ -1476,7 +1477,7 @@ func TestSeqdecDictFastPath(t *testing.T) {
 	}
 	defer func() { decodeSyncGoOnly = false }()
 	for _, tc := range cases {
-		maxBlock := min(tc.win, maxCompressedBlockSize)
+		maxBlock := compat.Min(tc.win, maxCompressedBlockSize)
 		outGo := make([]byte, tc.outLen, tc.outLen+maxBlock)
 		copy(outGo, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
 		sGo := makeSync(tc.dict, lits, outGo, tc.win, tc.nSeqs, tc.offset, tc.llCode, tc.mlCode)

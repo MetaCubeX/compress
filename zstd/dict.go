@@ -10,6 +10,7 @@ import (
 	"sort"
 
 	"github.com/klauspost/compress/huff0"
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/zstd/internal/xxhash"
 )
 
@@ -275,7 +276,7 @@ func BuildDict(o BuildDictOptions) ([]byte, error) {
 			continue
 		}
 		// Encode takes a single block. Like zstd's trainer, use the start of larger samples.
-		b = b[:min(len(b), maxCompressedBlockSize)]
+		b = b[:compat.Min(len(b), maxCompressedBlockSize)]
 		nUsed++
 		enc.Reset(&d, true)
 		enc.Encode(&block, b)
@@ -466,10 +467,10 @@ func BuildDict(o BuildDictOptions) ([]byte, error) {
 	}
 
 	// Literal table
-	avgSize := min(litTotal, huff0.BlockSizeMax/2)
+	avgSize := compat.Min(litTotal, huff0.BlockSizeMax/2)
 	huffBuff := make([]byte, 0, avgSize)
 	// Target size
-	div := max(litTotal/avgSize, 1)
+	div := compat.Max(litTotal/avgSize, 1)
 	if debug {
 		println("Huffman weights:")
 	}
@@ -490,7 +491,7 @@ func BuildDict(o BuildDictOptions) ([]byte, error) {
 		huffBuff = append(huffBuff, 255)
 	}
 	scratch := &huff0.Scratch{TableLog: 11}
-	for tries := range 255 {
+	for tries := 0; tries < 255; tries++ {
 		scratch = &huff0.Scratch{TableLog: 11}
 		_, _, err = huff0.Compress1X(huffBuff, scratch)
 		if err == nil {
@@ -507,7 +508,7 @@ func BuildDict(o BuildDictOptions) ([]byte, error) {
 
 			// Bail out.... Just generate something
 			huffBuff = append(huffBuff, bytes.Repeat([]byte{255}, 10000)...)
-			for i := range 128 {
+			for i := 0; i < 128; i++ {
 				huffBuff = append(huffBuff, byte(i))
 			}
 			continue

@@ -528,7 +528,7 @@ func TestRemoveIndexHeadersShortChunk(t *testing.T) {
 	// Valid index to splice a bad chunk length into.
 	var compressed bytes.Buffer
 	enc := s2.NewWriter(&compressed, s2.WriterBlockSize(4<<10))
-	for i := range 1000 {
+	for i := 0; i < 1000; i++ {
 		fmt.Fprintf(enc, "Item %019d\n", i)
 	}
 	index, err := enc.CloseIndex()

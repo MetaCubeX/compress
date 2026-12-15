@@ -7,7 +7,8 @@ import (
 	"context"
 	"runtime"
 	"testing"
-	"testing/synctest"
+
+	"github.com/klauspost/compress/internal/testutil"
 )
 
 // waitForWaiters returns once n calls of Get or GetContext wait on p.
@@ -18,7 +19,7 @@ func waitForWaiters[T any](p *Bounded[T], n int) {
 }
 
 func TestBoundedGetContextCancel(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		p := NewBounded[int](1)
 		ctx, cancel := context.WithCancel(context.Background())
 		var ok bool
@@ -27,7 +28,7 @@ func TestBoundedGetContextCancel(t *testing.T) {
 			_, ok = p.GetContext(ctx)
 			close(done)
 		}()
-		synctest.Wait()
+		waitForWaiters(p, 1)
 		select {
 		case <-done:
 			t.Fatal("getContext returned from an empty pool")
@@ -51,6 +52,7 @@ func TestBoundedGetFirstComeFirstServed(t *testing.T) {
 	const waiters = 3
 	got := make([]chan int, waiters)
 	for i := range got {
+		i := i
 		got[i] = make(chan int, 1)
 		go func() {
 			v, _ := p.Get()
@@ -58,7 +60,7 @@ func TestBoundedGetFirstComeFirstServed(t *testing.T) {
 		}()
 		waitForWaiters(p, i+1)
 	}
-	for i := range waiters {
+	for i := 0; i < waiters; i++ {
 		p.Put(10 + i)
 	}
 	for i := range got {
@@ -133,6 +135,7 @@ func TestBoundedPutAfterClose(t *testing.T) {
 // while the callback runs outside it: that wake-up is a fatal error.
 func TestBoundedGetContextLateCallback(t *testing.T) {
 	var late func()
+	original := afterFunc
 	afterFunc = func(ctx context.Context, f func()) func() bool {
 		if late == nil {
 			late = f
@@ -140,7 +143,7 @@ func TestBoundedGetContextLateCallback(t *testing.T) {
 		// As when the callback has started: stop returns false.
 		return func() bool { return false }
 	}
-	defer func() { afterFunc = context.AfterFunc }()
+	defer func() { afterFunc = original }()
 
 	p := NewBounded[int](1)
 	got := make(chan int)
@@ -169,13 +172,13 @@ func TestBoundedGetContextLateCallback(t *testing.T) {
 		late()
 		close(fired)
 	}()
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		done := make(chan int)
 		go func() {
 			v, _ := p.GetContext(context.Background())
 			done <- v
 		}()
-		synctest.Wait()
+		waitForWaiters(p, 1)
 		close(fire)
 		<-fired
 		p.Put(2)
@@ -248,7 +251,7 @@ func TestBoundedGetContextInQueue(t *testing.T) {
 	waitForWaiters(p, 2)
 	b := get(p.Get)
 	waitForWaiters(p, 3)
-	for i := range 3 {
+	for i := 0; i < 3; i++ {
 		p.Put(10 + i)
 	}
 	for i, ch := range []chan int{a, c, b} {
@@ -261,7 +264,7 @@ func TestBoundedGetContextInQueue(t *testing.T) {
 // A GetContext given an item just as its ctx is cancelled returns false
 // and passes the item on.
 func TestBoundedGetContextCancelPassesItemOn(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		p := NewBounded[int](1)
 		ctx, cancel := context.WithCancel(context.Background())
 		var ok bool
@@ -270,7 +273,7 @@ func TestBoundedGetContextCancelPassesItemOn(t *testing.T) {
 			_, ok = p.GetContext(ctx)
 			close(done)
 		}()
-		synctest.Wait()
+		waitForWaiters(p, 1)
 		p.mu.Lock()
 		cancel()
 		p.give(1)
@@ -288,7 +291,7 @@ func TestBoundedGetContextCancelPassesItemOn(t *testing.T) {
 // A GetContext given an item, then closed and cancelled before it wakes,
 // drops the item, so the closed pool holds none.
 func TestBoundedGetContextCancelAfterClose(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
+	testutil.InBubble(t, func(t *testing.T) {
 		p := NewBounded[int](1)
 		ctx, cancel := context.WithCancel(context.Background())
 		var ok bool
@@ -297,7 +300,7 @@ func TestBoundedGetContextCancelAfterClose(t *testing.T) {
 			_, ok = p.GetContext(ctx)
 			close(done)
 		}()
-		synctest.Wait()
+		waitForWaiters(p, 1)
 		p.mu.Lock()
 		p.give(1)
 		free := p.closeLocked()

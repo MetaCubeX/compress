@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/klauspost/compress/internal/compat"
 	"github.com/klauspost/compress/internal/regmask"
 )
 
@@ -200,7 +201,7 @@ func initFlatTable(tab []uint32, lengths []uint8, rootBits int, isDist bool) (in
 	}
 
 	if maxLen == 0 {
-		for i := range rootSize {
+		for i := 0; i < rootSize; i++ {
 			tab[i] = invalidEntry
 		}
 		return 0, true
@@ -259,7 +260,7 @@ func initFlatTable(tab []uint32, lengths []uint8, rootBits int, isDist bool) (in
 	// progressive table doubling so each symbol performs one store.
 	idx := 0
 	c := 0
-	rootMax := min(maxLen, rootBits)
+	rootMax := compat.Min(maxLen, rootBits)
 	currSize := 1 << uint(minLen)
 	for l := minLen; l <= rootMax; l++ {
 		if l > minLen {
@@ -268,7 +269,7 @@ func initFlatTable(tab []uint32, lengths []uint8, rootBits int, isDist bool) (in
 		}
 		cnt := count[l]
 		if isDist {
-			for range cnt {
+			for i := 0; i < cnt; i++ {
 				sym := int(sorted[idx])
 				idx++
 				rev := int(bits.Reverse16(uint16(c)) >> uint(16-l))
@@ -276,7 +277,7 @@ func initFlatTable(tab []uint32, lengths []uint8, rootBits int, isDist bool) (in
 				c++
 			}
 		} else {
-			for range cnt {
+			for i := 0; i < cnt; i++ {
 				sym := int(sorted[idx])
 				idx++
 				rev := int(bits.Reverse16(uint16(c)) >> uint(16-l))
@@ -747,7 +748,7 @@ func (f *decompressor) readHuffman() error {
 
 	// (HCLEN+4)*3 bits: code lengths in the magic codeOrder order.
 	var codebits [numCodes]uint8
-	for i := range nclen {
+	for i := 0; i < nclen; i++ {
 		for nb < 3 {
 			c, err := f.r.ReadByte()
 			if err != nil {
@@ -857,9 +858,9 @@ func (f *decompressor) readHuffman() error {
 			return CorruptInputError(f.roffset)
 		}
 		if val == 0 {
-			clear(lens[i : i+rep])
+			compat.Clear(lens[i : i+rep])
 		} else {
-			for j := range rep {
+			for j := 0; j < rep; j++ {
 				lens[i+j] = val
 			}
 		}
@@ -975,7 +976,7 @@ func (f *decompressor) copyData() {
 		dd.wrapped = true
 	}
 
-	n := min(f.copyLen, dd.winSize-dd.wrPos)
+	n := compat.Min(f.copyLen, dd.winSize-dd.wrPos)
 	cnt, err := io.ReadFull(f.r, dd.hist[dd.wrPos:dd.wrPos+n])
 	f.roffset += int64(cnt)
 	f.copyLen -= cnt
@@ -1076,7 +1077,7 @@ func fixedHuffmanDecoderInit() {
 	fixedOnce.Do(func() {
 		// These come from RFC 1951 section 3.2.6.
 		var litLens [288]uint8
-		for i := range 144 {
+		for i := 0; i < 144; i++ {
 			litLens[i] = 8
 		}
 		for i := 144; i < 256; i++ {

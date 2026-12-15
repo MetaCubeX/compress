@@ -650,7 +650,7 @@ func TestWriteTo(t *testing.T) {
 	}
 	compressed := &bytes.Buffer{}
 	// Do it twice to test MultiStream functionality
-	for range 2 {
+	for i := 0; i < 2; i++ {
 		w, err := NewWriterLevel(compressed, -2)
 		if err != nil {
 			t.Fatal(err)

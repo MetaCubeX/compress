@@ -35,7 +35,7 @@ func TestCloseReleasesDestination(t *testing.T) {
 		t.Run(strconv.Itoa(level), func(t *testing.T) {
 			var freed atomic.Bool
 			dst := new(bytes.Buffer)
-			runtime.AddCleanup(dst, func(freed *atomic.Bool) { freed.Store(true) }, &freed)
+			runtime.SetFinalizer(dst, func(*bytes.Buffer) { freed.Store(true) })
 			pw, ok := NewWriter(dst, level).(*pooledWriter)
 			if !ok {
 				t.Fatal("not a *pooledWriter")

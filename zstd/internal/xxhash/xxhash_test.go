@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/klauspost/compress/internal/compat"
 )
 
 func TestAll(t *testing.T) {
@@ -89,7 +91,7 @@ func TestWriteAlignment(t *testing.T) {
 			input[i] = byte(i*37 + i/7)
 		}
 		want := Sum64(input)
-		for offset := range 8 {
+		for offset := 0; offset < 8; offset++ {
 			t.Run(fmt.Sprintf("size=%d/offset=%d", size, offset), func(t *testing.T) {
 				buf := make([]byte, offset+size)[offset:]
 				copy(buf, input)
@@ -141,7 +143,7 @@ func TestBinaryMarshaling(t *testing.T) {
 
 	d0 := New()
 	d1 := New()
-	for i := range 64 {
+	for i := 0; i < 64; i++ {
 		b, err := d0.MarshalBinary()
 		if err != nil {
 			t.Fatal(err)
@@ -206,7 +208,7 @@ func gcWait(work func()) (worst, elapsed time.Duration) {
 		}
 		start := time.Now()
 		runtime.GC()
-		worst = max(worst, time.Since(start))
+		worst = compat.Max(worst, time.Since(start))
 	}
 }
 
@@ -227,13 +229,13 @@ func TestDigestIsPreemptible(t *testing.T) {
 	// measurement, but only unpreemptible code stalls every one of them.
 	got, hash := time.Duration(math.MaxInt64), time.Duration(0)
 	var floor time.Duration
-	for range 3 {
+	for i := 0; i < 3; i++ {
 		w, _ := gcWait(func() {
 			for _, b := range buf {
 				sink += uint64(b)
 			}
 		})
-		floor = max(floor, w)
+		floor = compat.Max(floor, w)
 
 		w, e := gcWait(func() {
 			var d Digest

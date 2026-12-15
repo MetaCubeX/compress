@@ -10,7 +10,6 @@ package godebug
 import (
 	"os"
 	"runtime/debug"
-	"sync"
 )
 
 // Get returns the value of the GODEBUG setting key.
@@ -21,12 +20,12 @@ func Get(key string) string {
 	if v, ok := lookup(os.Getenv("GODEBUG"), key); ok {
 		return v
 	}
-	v, _ := lookup(defaultGODEBUG(), key)
+	v, _ := lookup(defaultGODEBUG, key)
 	return v
 }
 
-// defaultGODEBUG returns the DefaultGODEBUG setting from the build info.
-var defaultGODEBUG = sync.OnceValue(func() string {
+// defaultGODEBUG holds the DefaultGODEBUG setting from the build info.
+var defaultGODEBUG = func() string {
 	if bi, ok := debug.ReadBuildInfo(); ok {
 		for _, s := range bi.Settings {
 			if s.Key == "DefaultGODEBUG" {
@@ -35,7 +34,7 @@ var defaultGODEBUG = sync.OnceValue(func() string {
 		}
 	}
 	return ""
-})
+}()
 
 func lookup(s, key string) (string, bool) {
 	if s == "" {
